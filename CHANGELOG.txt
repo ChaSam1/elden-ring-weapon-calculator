@@ -43,34 +43,43 @@ by the Reforged mod itself.
   version notice, as well as the existing DLC weapon filtering capability.
 - Updated the application title, metadata, repository link and footer for
   the Reforged fork while retaining credit to the original project.
+- Updated the README and website footer to explicitly credit Tom Clark as
+  the original creator, ManDude as the upstream fork author and ChaSam1 as
+  the current fork maintainer. Added links to their respective repositories.
+- Refreshed the README with current features, usage, maintenance commands,
+  acknowledgments and links to CHANGELOG.txt and DEVELOPMENT.md. Preserved
+  the inherited MIT license (COPYING) and original author metadata.
 
-- Corrected Reforged weapon wiki links using base weapon names rather than
-  relying solely on hardcoded regulation IDs. Known new armaments now link
-  to the Reforged wiki, with its weapon index used when no individual
-  article is confirmed. Fated variants of vanilla weapons link to the
-  Fated Whetblade guide. Retained vanilla links and corrected outdated
-  URL paths and aliases. Applied during decoding, without data regeneration.
-
-- Reviewed additional wiki link candidates from the v2.3.10.1 database.
-  Corrected renamed vanilla weapon article titles, retained official
-  Tarnished Edition links, and routed merged Radahn weapons to Reforged
-  changes documentation. New or unresolved mod weapon names without
-  confirmed articles use a Reforged wiki search instead of an invented
-  vanilla article. Search results depend on community wiki coverage.
-
-- Replaced Reforged wiki search fallbacks with direct article routing.
-  Added confirmed individual articles for the three Ambassador armaments
-  and Dawnglow Greatbolt. Unconfirmed individual articles remain unlinked
-  rather than opening search results or guessed pages. Known Reforged
-  affinity variants use their base weapon article. Existing Fated Whetblade
-  and merged Radahn guide links remain for other applicable weapons.
-  Wiki coverage is limited by the external community documentation.
-
-- Restored direct Reforged wiki links for Black Moon Greatsword, Asimi's
-  Brand, Edge of Order, Fire Knight's Longsword, Nox Ritual Dagger and
-  Stoneshield Claws using article URLs supplied by the maintainer. These
-  replace the earlier unlinked entries and apply to their affinity variants.
-  No search fallback is used for these six weapon families.
+Weapon wiki links
+-----------------
+- Replaced the inherited, incomplete Reforged URL overrides with a dedicated
+  weapon-name-based link resolver applied during regulation decoding.
+- Route mapped Reforged armaments and their affinity variants to their
+  individual articles on https://err.fandom.com/wiki/ rather than to the
+  vanilla wiki, general weapon index or search results.
+- Added direct mappings for 58 Reforged article titles, including the
+  Gracebound weapons, Ambassador's Cudgel, Ambassador's Greatsword,
+  Ambassador's Towershield and Dawnglow Greatbolt.
+- Restored direct article links using the maintainer-supplied URLs for
+  Black Moon Greatsword, Asimi's Brand, Edge of Order, Fire Knight's
+  Longsword, Nox Ritual Dagger and Stoneshield Claws, including their
+  affinity variants.
+- Corrected the Avionette Scimitar alias to Avionette Scimitars and
+  normalized names and URL encoding for apostrophes and special characters.
+- Preserve ordinary vanilla weapon links and correct renamed weapon aliases,
+  including Backhand Blades, Curseblade's Cirques, Dancing Blades of Ranah,
+  Horned Warrior's Swords, Ornamental Straight Swords, Smithscript Cirques,
+  Starscourge Greatswords and Poison Perfume Bottle.
+- Retain official Tarnished Edition weapon links on the vanilla wiki.
+- Route the merged Greatswords of Radahn to Reforged's vanilla weapon
+  changes documentation. Fated variants of mapped Reforged weapons use
+  their individual article; other Fated variants retain the Fated Whetblade
+  guide where applicable.
+- Removed the interim Reforged wiki search fallbacks. Unmapped Gracebound
+  or Ambassador weapons are left unlinked rather than given guessed pages;
+  explicitly unlinked database entries are respected.
+- Link corrections apply to existing and future decoded databases without
+  changing weapon statistics, calculation formulas or requiring extraction.
 
 ========================================================================
 2. CALCULATION ACCURACY AND REFORGED MECHANICS
@@ -131,10 +140,6 @@ Two-handing conventions (preserved)
 3. SCALING EFFICIENCY AND ATTRIBUTE INVESTMENT
 ========================================================================
 
-- Extended scaling efficiency colours and cap tooltips to spell scaling,
-  using actual sorcery/incantation scaling gains rather than melee AR.
-  Supports combined and split spell scaling columns and existing toggles.
-
 - Added optional colour-coded scaling efficiency indicators to damage
   scaling contributions and individual attribute scaling values.
 - Added tooltips explaining actual next-point AR gain, estimated soft caps,
@@ -152,12 +157,36 @@ Two-handing conventions (preserved)
 - For hybrid damage, evaluated contributing attributes independently and
   avoided marking a damage component capped while a relevant attribute
   still has worthwhile gains.
-- Added separate persistent toggles for damage and attribute scaling colours.
+- Added independent, persistent toggles for scaling efficiency colours
+  and scaling efficiency tooltips.
 - Added a scaling colour legend beside the column customization controls.
 - Added five optional, sortable next-point AR columns for STR, DEX, INT,
   FAI and ARC, with tooltips and handling of the attribute limit.
 - Clarified the distinction between displayed whole-number gains and
   unrounded analytical gains.
+
+Spell scaling efficiency
+------------------------
+- Extended the existing scaling efficiency colours and cap tooltips to
+  spell scaling for staffs, sacred seals and other casting weapons.
+- Evaluate actual unrounded spell scaling gains instead of melee AR, so
+  casting tools with zero melee base damage are handled correctly.
+- Support the combined Spell scaling column and split casting-type columns.
+- Use the same green/yellow/orange/grey stages and sustained five-point
+  thresholds (75% and 40% of prior peak efficiency) as weapon AR scaling.
+- Estimate a practical hard cap when no later full five-point window
+  averages at least one additional spell scaling point per attribute point;
+  distinguish it from the mathematical hard cap.
+- Evaluate hybrid catalysts by contributing attribute. Mark the spell
+  scaling cell capped only when all relevant contributions are capped.
+- Show spell-specific next-point gains, remaining potential and cap
+  estimates, distinguishing unrounded gains from displayed whole numbers.
+- Preserve unmet-requirement warnings, special attribute influence rules
+  and the existing spell scaling values and AR calculations.
+- Reuse the existing scaling colour and numerical tooltip settings; no
+  additional spell-specific toggle or database regeneration is required.
+- Compute and cache spell efficiency analysis lazily, including for
+  hydrated background calculation results.
 
 These caps are calculator-derived estimates for the selected weapon and
 current scenario, not universal or official Reforged attribute breakpoints.
@@ -254,6 +283,33 @@ CSV export
 - Reorganized and aligned weapon-list settings and moved the Reforged data
   notice immediately above the table.
 - Added accessible labels and explanatory tooltips to the new controls.
+
+Split damage layout correction
+------------------------------
+- Fixed a CSS grid layout issue that stacked base and scaling damage on
+  separate lines when Split base and scaling damage was enabled.
+- Keep both values side by side in a single non-wrapping element (for
+  example, 60 + 165), preserving scaling colours and requirement warnings.
+- Apply the same horizontal layout to percentage displays and negative
+  scaling adjustments. Retain compatibility with compact table density.
+- This is a presentation-only correction; damage calculations are unchanged.
+
+Optional calculator help tooltips
+---------------------------------
+- Added a Calculator help tooltips checkbox, disabled by default and saved
+  locally between sessions. It is independent of scaling efficiency tooltips.
+- Add hover explanations for main attribute and weapon settings, DLC and
+  requirement filters, weapon/affinity/type selection, table column headings,
+  column customization, layout presets and Weapon Tools controls.
+- Explain the meaning of Numeric scaling: show the scaling coefficient
+  derived from regulation.bin at the selected upgrade level instead of a
+  letter grade (for example, 1.365 is displayed as 136.5). This is a scaling
+  coefficient, not the amount of AR gained.
+- Explain the distinction between weapon AR, spell scaling, status buildup,
+  requirements, guard statistics, base and effective weapon properties,
+  efficiency ratios and marginal AR gains.
+- Use lightweight native hover titles to avoid adding a tooltip component
+  for every table cell. Retain existing numerical scaling tooltips and hints.
 
 ========================================================================
 6. PERFORMANCE AND RESPONSIVENESS
@@ -373,6 +429,10 @@ regulation database must be deployed together.
   using yarn test:regression without external regulation files or a network.
 - Add a standalone release audit utility used to validate emitted bundles,
   registered regulation data, build-data equality and core result hydration.
+- Add regression coverage for wiki routing, aliases, affinity variants,
+  Fated variants, old explicit URLs, intentional null links and decoder
+  integration. Include an offline wiki-link audit that compares weapon names
+  against a historical vanilla database to identify candidates for review.
 - Preserve the yarn buildData:reforged update workflow for future versions.
 - Separate local extraction inputs and installer backups from the active
   publish repository; retain Git history and recovery copies.
@@ -381,12 +441,18 @@ regulation database must be deployed together.
 10. VALIDATION AND CURRENT LIMITATIONS
 ========================================================================
 
-Most recent recorded automated release checks (November 28, 2026):
+Most recent recorded full local build checks (November 28, 2026; before
+the subsequent wiki link fixes):
 
   Synthetic regression suite              PASS
+  Spell scaling regression tests          PASS
   Retired regulation settings migration   PASS
   TypeScript compilation                  PASS
-  Vite production build                   PASS
+  Vite production build                   PASS (4.92 seconds)
+
+Most recent completed core-data audit (before the latest spell scaling
+and help tooltip additions, and the subsequent wiki link fixes):
+
   Registered regulation databases         1
   Successfully audited databases          1
   Weapon entries                          6,477
@@ -400,6 +466,32 @@ results, 75 attribute pairs for marginal gains/caps, selected baseline
 outputs, sorting, filters, graph caches, settings, presets, column layout,
 virtual row geometry and row memoization.
 
+Added spell scaling regression coverage for all four efficiency stages,
+zero melee base damage, hybrid scaling, unmet requirements, special
+attribute influence, rounding and core/hydrated result equivalence.
+These tests passed in the latest local validation alongside the existing
+weapon AR tests.
+
+The recorded production build completed successfully. Its main JavaScript
+bundle was reported as 677.49 kB (265.75 kB gzip). The follow-up release
+audit could not run because the standalone err-release-audit.cjs script
+was missing from Downloads; this was not a calculator dependency or
+compilation failure. The completed core-data audit results above are
+from the earlier build, not a fresh audit of the latest additions.
+
+Weapon wiki validation (subsequent to the build recorded above):
+  Initial offline routing audit: 6,477 entries, 815 Reforged links,
+  5,662 vanilla links, zero unlinked entries and 29 names flagged for review.
+  The audit compared against an older vanilla database; a flagged name was
+  not necessarily a broken link. These counts predate the follow-up alias
+  corrections and direct article additions and are not final routing totals.
+  The wiki patch sequence passed regression tests on reconstructed source.
+  The maintainer subsequently confirmed that the corrected wiki links work
+  in the local browser after supplying the six remaining direct article URLs.
+  This confirms the tested links, not exhaustive live verification of every
+  external wiki page. The offline audit does not make HTTP requests.
+  No newer complete local release-audit output has been recorded here.
+
 Representative in-game AR reference checked during development:
   Fire Knight's Fated Longsword +25, one-handed, no conditional buffs
   STR 23 / DEX 40 / INT 11 / FAI 46 / ARC 50
@@ -410,6 +502,8 @@ Representative in-game AR reference checked during development:
 The recorded checks do not prove every weapon's in-game behavior or actual
 Web Worker integration in a browser. Final production-browser testing,
 including the optional background worker, remains a separate release check.
+Visual confirmation of the horizontal split-damage layout and help tooltip
+behavior is also separate from the automated calculation tests.
 The Vite main-bundle size advisory is still present; it is not a build error.
 Potential overlapping status-buildup correction data has not been changed
 without an independently verified in-game discrepancy.
@@ -417,15 +511,6 @@ without an independently verified in-game discrepancy.
 The recorded audit predates final confirmation of historical database
 archiving and public deployment. These notes describe the implemented
 local fork, not a claim that every change is already live on GitHub Pages.
-
-
-Calculator help tooltips and split damage layout
-  - Keep base and scaling damage side by side in a single non-wrapping
-    cell, including percentage and unmet-requirement displays.
-  - Add optional, locally saved Calculator help tooltips for main controls,
-    table headings, column customization and Weapon Tools. Independent
-    of numerical scaling efficiency tooltips.
-  - No changes to calculation formulas or regulation data.
 
 ========================================================================
 END OF CUMULATIVE CHANGELOG
