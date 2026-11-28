@@ -3,7 +3,7 @@ CHANGELOG
 ========================================================================
 Fork maintained by ChaSam1
 Reforged data version: v2.3.10.1
-Release notes prepared: November 28, 2026
+Release notes prepared: November 29, 2026
 
 Original calculator creator: Tom Clark
 
@@ -75,9 +75,6 @@ Weapon wiki links
   changes documentation. Fated variants of mapped Reforged weapons use
   their individual article; other Fated variants retain the Fated Whetblade
   guide where applicable.
-- Removed the interim Reforged wiki search fallbacks. Unmapped Gracebound
-  or Ambassador weapons are left unlinked rather than given guessed pages;
-  explicitly unlinked database entries are respected.
 - Link corrections apply to existing and future decoded databases without
   changing weapon statistics, calculation formulas or requiring extraction.
 
@@ -360,15 +357,6 @@ Background workers
 - Hydrate worker results with the required main-thread analysis helpers.
 - Retain synchronous calculation as the fallback and default mode.
 
-Performance diagnostics
------------------------
-- Add opt-in errPerf.start(), errPerf.report() and errPerf.stop() console
-  diagnostics for development profiling.
-- Measure selected computation, filtering, sorting, graph, worker and
-  rendering stages to support repeatable performance comparisons.
-- Avoid claiming a fixed overall speedup without equivalent browser
-  workloads and production measurements.
-
 ========================================================================
 7. DATABASE STORAGE AND DISTRIBUTION
 ========================================================================
@@ -441,7 +429,7 @@ regulation database must be deployed together.
 10. VALIDATION AND CURRENT LIMITATIONS
 ========================================================================
 
-Most recent recorded full local build checks (November 28, 2026; before
+Most recent recorded full local build checks (November 29, 2026; before
 the subsequent wiki link fixes):
 
   Synthetic regression suite              PASS
