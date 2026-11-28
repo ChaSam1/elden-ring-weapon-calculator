@@ -3,7 +3,9 @@ import { type WeaponTableRowData } from "../app/weaponTable/WeaponTable.tsx";
 import { type Attribute, AttackPowerType } from "../calculator/calculator.ts";
 import { WeakRateType } from "../calculator/weakRates.ts";
 
+import { insightMetric, isInsightMetric, type InsightMetric } from "../app/weaponTable/weaponInsights.ts";
 export type SortBy =
+  | InsightMetric
   | "name"
   | "totalAttack"
   | "poise"
@@ -20,6 +22,7 @@ export type SortBy =
   | "sortBy"
   | `${AttackPowerType}SpellScaling`
   | `${Attribute}Scaling`
+  | `${Attribute}NextPointAR`
   | `${Attribute}Requirement`
   | `${AttackPowerType}GuardCutRate`
   | `${WeakRateType}WeakRate`
@@ -34,6 +37,7 @@ export function sortWeapons(
   reverse: boolean,
 ): WeaponTableRowData[] {
   const getSortValue = ((): ((row: WeaponTableRowData) => number | string) => {
+    if (isInsightMetric(sortBy)) return row => -(insightMetric(row,sortBy) ?? -Infinity);
     if (sortBy === "name") {
       return ([weapon]) => `${weapon.weaponName},${weapon.affinityId.toString().padStart(4, "0")}`;
     }
@@ -102,6 +106,10 @@ export function sortWeapons(
       return ([, { spellScaling }]) => -(spellScaling[attackPowerType] ?? 0);
     }
 
+    if (sortBy.endsWith("NextPointAR")) {
+      const attribute = sortBy.slice(0, -"NextPointAR".length) as Attribute;
+      return ([, result]) => -(result.getNextPointARGain?.(attribute)?.gain ?? 0);
+    }
     if (sortBy.endsWith("Scaling")) {
       const attribute = sortBy.slice(0, -1 * "Scaling".length) as Attribute;
       return ([weapon, { upgradeLevel }]) =>

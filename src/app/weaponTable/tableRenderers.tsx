@@ -5,12 +5,44 @@
  * of the table does, so it's performant to be able to skip over them when e.g. only attack
  * power changes.
  */
-import { memo } from "react";
+import { memo, createContext, useContext, type ReactNode } from "react";
+import type { ScalingEfficiencyDisplay } from "../../calculator/scalingEfficiency.ts";
 import { Box, Link, Typography } from "@mui/material";
 import RemoveIcon from "@mui/icons-material/Remove";
 import type { Weapon, Attribute } from "../../calculator/calculator.ts";
 import { getAttributeLabel } from "../uiUtils.ts";
 
+export const ScalingEfficiencyContext = createContext({
+  colours: true,
+  tooltips: true,
+});
+type EfficiencyGetter = () => ScalingEfficiencyDisplay | undefined;
+function EfficiencyText({ efficiency, originalTitle, children }: {
+  efficiency?: EfficiencyGetter;
+  originalTitle?: string;
+  children: ReactNode;
+}) {
+  const { colours, tooltips } = useContext(ScalingEfficiencyContext);
+  const info = colours || tooltips ? efficiency?.() : undefined;
+  if (!info) return originalTitle ? <span title={originalTitle}>{children}</span> : <>{children}</>;
+  const title = tooltips
+    ? [originalTitle, info.title].filter(Boolean).join("\n\n")
+    : originalTitle;
+  if (!colours) return <span title={title}>{children}</span>;
+  return (
+    <Box component="span" title={title}
+      sx={{ color: theme => {
+        switch (info.stage) {
+          case "efficient": return theme.palette.mode === "dark" ? "#81c784" : "#237a39";
+          case "diminishing": return theme.palette.mode === "dark" ? "#ffd54f" : "#846000";
+          case "severe": return theme.palette.mode === "dark" ? "#ffab40" : "#b34d00";
+          case "capped": return theme.palette.text.secondary;
+        }
+      } }}>
+      {children}
+    </Box>
+  );
+}
 export const blankIcon = <RemoveIcon color="disabled" fontSize="small" />;
 
 /**
@@ -65,19 +97,21 @@ export const ScalingRenderer = memo(function ScalingRenderer({
   upgradeLevel,
   attribute,
   numerical,
+  efficiency,
 }: {
   weapon: Weapon;
   upgradeLevel: number;
   attribute: Attribute;
   numerical?: boolean;
+  efficiency?: EfficiencyGetter;
 }) {
   const scalingValue = attributeScaling[upgradeLevel][attribute];
   return scalingValue ? (
-    <span title={`${Math.round(scalingValue * 1000000) / 10000}%`}>
+    <EfficiencyText efficiency={efficiency} originalTitle={`${Math.round(scalingValue * 1000000) / 10000}%`}>
       {numerical
         ? `${Math.round(scalingValue * 10000) / 100}`
         : scalingTiers.find(([value]) => scalingValue >= value)?.[1]}
-    </span>
+    </EfficiencyText>
   ) : (
     blankIcon
   );
@@ -152,10 +186,12 @@ export const AttackPowerWithBaseRenderer = memo(function AttackPowerWithBaseRend
   value,
   valueBase,
   ineffective,
+  efficiency,
 }: {
   value?: number;
   valueBase?: number;
   ineffective: boolean;
+  efficiency?: EfficiencyGetter;
 }) {
   if (value == null || valueBase == null) {
     return blankIcon;
@@ -172,7 +208,7 @@ export const AttackPowerWithBaseRenderer = memo(function AttackPowerWithBaseRend
     );
   }
 
-  return <>{round(valueBase)} + {round(value-valueBase)}</>;
+  return <>{round(valueBase)} + <EfficiencyText efficiency={efficiency}>{round(value-valueBase)}</EfficiencyText></>;
 });
 
 /**
@@ -181,9 +217,11 @@ export const AttackPowerWithBaseRenderer = memo(function AttackPowerWithBaseRend
 export const ScalingPercentRenderer = memo(function ScalingPercentRenderer({
   value,
   ineffective,
+  efficiency,
 }: {
   value?: number;
   ineffective: boolean;
+  efficiency?: EfficiencyGetter;
 }) {
   if (value == null || value == 0) {
     return blankIcon;
@@ -200,7 +238,7 @@ export const ScalingPercentRenderer = memo(function ScalingPercentRenderer({
     );
   }
 
-  return <>{round(value*10)/10}%</>;
+  return <EfficiencyText efficiency={efficiency}>{round(value*10)/10}%</EfficiencyText>;
 });
 
 /**
@@ -210,10 +248,12 @@ export const ScalingPercentWithBaseRenderer = memo(function ScalingPercentWithBa
   value,
   valueBase,
   ineffective,
+  efficiency,
 }: {
   value?: number;
   valueBase?: number;
   ineffective: boolean;
+  efficiency?: EfficiencyGetter;
 }) {
   if (valueBase == null) {
     valueBase = 0;
@@ -240,7 +280,7 @@ export const ScalingPercentWithBaseRenderer = memo(function ScalingPercentWithBa
     );
   }
 
-  return <>{round(valueBase)} + {round(value*10)/10}%</>;
+  return <>{round(valueBase)} + <EfficiencyText efficiency={efficiency}>{round(value*10)/10}%</EfficiencyText></>;
 });
 
 /**

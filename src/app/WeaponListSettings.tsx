@@ -104,6 +104,10 @@ const BooleanInput = memo(function BooleanInput({ label, checked, onChange }: Bo
 });
 
 interface Props {
+  showScalingEfficiency: boolean;
+  showScalingTooltips: boolean;
+  onShowScalingEfficiencyChanged(value: boolean): void;
+  onShowScalingTooltipsChanged(value: boolean): void;
   breakpoint: "md" | "lg";
   attributes: Attributes;
   twoHanding: boolean;
@@ -131,6 +135,10 @@ interface Props {
  * Form controls for entering player attributes, basic filters, and display options
  */
 function WeaponListSettings({
+  showScalingEfficiency,
+  showScalingTooltips,
+  onShowScalingEfficiencyChanged,
+  onShowScalingTooltipsChanged,
   breakpoint,
   attributes,
   twoHanding,
@@ -230,6 +238,16 @@ function WeaponListSettings({
             onChange={onIncludeArcaneBonusChanged}
           />
         )}
+        <BooleanInput
+          label="Scaling efficiency colours"
+          checked={showScalingEfficiency}
+          onChange={onShowScalingEfficiencyChanged}
+        />
+        <BooleanInput
+          label="Scaling efficiency tooltips"
+          checked={showScalingTooltips}
+          onChange={onShowScalingTooltipsChanged}
+        />
       </Box>
     </Box>
   );

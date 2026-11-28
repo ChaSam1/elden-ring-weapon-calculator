@@ -1,4 +1,5 @@
 import { Typography } from "@mui/material";
+import { metricDefinitions, insightMetric } from "./weaponInsights.ts";
 import {
   AttackPowerType,
   allAttackPowerTypes,
@@ -97,10 +98,12 @@ const attackWithBaseColumns = Object.fromEntries(
           {damageTypeLabels.get(attackPowerType)}
         </Typography>
       ),
-      render([, { attackPower, baseAttackPower, ineffectiveAttackPowerTypes }]) {
+      render([, result]) {
+        const { attackPower, baseAttackPower, ineffectiveAttackPowerTypes } = result;
         if (attackPower[attackPowerType] != baseAttackPower[attackPowerType]) {
           return (
             <AttackPowerWithBaseRenderer
+              efficiency={() => result.getScalingEfficiency?.(attackPowerType)}
               value={attackPower[attackPowerType]}
               valueBase={baseAttackPower[attackPowerType]}
               ineffective={ineffectiveAttackPowerTypes.includes(attackPowerType)}
@@ -138,9 +141,11 @@ const scalingPercentColumns = Object.fromEntries(
           {damageTypeLabels.get(attackPowerType)}
         </Typography>
       ),
-      render([, { scalingPercent, ineffectiveAttackPowerTypes }]) {
+      render([, result]) {
+        const { scalingPercent, ineffectiveAttackPowerTypes } = result;
         return (
           <ScalingPercentRenderer
+              efficiency={() => result.getScalingEfficiency?.(attackPowerType)}
             value={scalingPercent[attackPowerType]}
             ineffective={ineffectiveAttackPowerTypes.includes(attackPowerType)}
           />
@@ -169,10 +174,12 @@ const scalingPercentWithBaseColumns = Object.fromEntries(
           {damageTypeLabels.get(attackPowerType)}
         </Typography>
       ),
-      render([, { scalingPercent, baseAttackPower, ineffectiveAttackPowerTypes }]) {
+      render([, result]) {
+        const { scalingPercent, baseAttackPower, ineffectiveAttackPowerTypes } = result;
         if (scalingPercent[attackPowerType] != 0) {
           return (
             <ScalingPercentWithBaseRenderer
+              efficiency={() => result.getScalingEfficiency?.(attackPowerType)}
               value={scalingPercent[attackPowerType]}
               valueBase={baseAttackPower[attackPowerType]}
               ineffective={ineffectiveAttackPowerTypes.includes(attackPowerType)}
@@ -181,6 +188,7 @@ const scalingPercentWithBaseColumns = Object.fromEntries(
         } else {
           return (
             <ScalingPercentRenderer
+              efficiency={() => result.getScalingEfficiency?.(attackPowerType)}
               value={scalingPercent[attackPowerType]}
               ineffective={ineffectiveAttackPowerTypes.includes(attackPowerType)}
             />
@@ -343,8 +351,8 @@ const scalingColumns: WeaponTableColumnDef[] = allAttributes.map((attribute) => 
       {getShortAttributeLabel(attribute)}
     </Typography>
   ),
-  render([weapon, { upgradeLevel }]) {
-    return <ScalingRenderer weapon={weapon} upgradeLevel={upgradeLevel} attribute={attribute} />;
+  render([weapon, result]) {
+    return <ScalingRenderer weapon={weapon} upgradeLevel={result.upgradeLevel} attribute={attribute} efficiency={() => result.getScalingEfficiency?.(undefined, attribute)} />;
   },
 }));
 
@@ -360,11 +368,12 @@ const numericalScalingColumns: WeaponTableColumnDef[] = allAttributes.map((attri
       {getShortAttributeLabel(attribute)}
     </Typography>
   ),
-  render([weapon, { upgradeLevel }]) {
+  render([weapon, result]) {
     return (
       <ScalingRenderer
         weapon={weapon}
-        upgradeLevel={upgradeLevel}
+        upgradeLevel={result.upgradeLevel}
+        efficiency={() => result.getScalingEfficiency?.(undefined, attribute)}
         attribute={attribute}
         numerical
       />
@@ -675,6 +684,40 @@ const miscReforgedColumns: WeaponTableColumnDef[] = [
   },
 ];
 
+const nextPointARColumns: WeaponTableColumnDef[] = allAttributes.map(attribute => ({
+  key: `${attribute}NextPointAR`,
+  sortBy: `${attribute}NextPointAR`,
+  header: (
+    <Typography component="span" variant="subtitle2"
+      title={`Next-point AR gain: ${getAttributeLabel(attribute)}`}>
+      {getShortAttributeLabel(attribute)}
+    </Typography>
+  ),
+  render([, result]) {
+    const info = result.getNextPointARGain?.(attribute);
+    if (!info) return <>—</>;
+    const signed = (value: number, decimals: number) =>
+      (value > 0 ? "+" : "") + value.toFixed(decimals);
+    const title = info.atLimit ? "Attribute is already at 99." :
+      `${getAttributeLabel(attribute)} ${info.level} → ${info.level + 1}\n` +
+      `Unrounded total AR gain: ${signed(info.gain, 4)}\n` +
+      `Displayed total AR gain: ${signed(info.displayedGain, 0)}` +
+      (info.requirementMet ? "\nMeets a previously unmet weapon requirement; gain may include removal of a penalty." : "");
+    return (
+      <span title={title} style={{ fontVariantNumeric: "tabular-nums" }}>
+        {info.atLimit ? "—" : signed(info.gain, 2)}
+      </span>
+    );
+  },
+}));
+const insightColumns: WeaponTableColumnDef[] = metricDefinitions.map(([key,label,title]) => ({
+  key, sortBy: key,
+  header: <Typography component="span" variant="subtitle2" title={title}>{label}</Typography>,
+  render(row) {
+    const value=insightMetric(row,key);
+    return <span title={title}>{value===undefined?"—":value.toFixed(2)+(key==="scalingSaturation"?"%":"")}</span>;
+  },
+}));
 interface WeaponTableColumnsOptions {
   regulationVersionName: string;
   splitDamage: boolean;
@@ -772,6 +815,13 @@ export default function getWeaponTableColumns({
       },
       header: "Attribute Scaling",
       columns: numericalScaling ? numericalScalingColumns : scalingColumns,
+    },
+    { key: "insightMetrics", header: "Weapon Efficiency & Potential", sx: {width:100*insightColumns.length+27}, columns:insightColumns },
+    {
+      key: "nextPointAR",
+      header: "Next-point AR gain",
+      sx: { width: 70 * nextPointARColumns.length + 21 },
+      columns: nextPointARColumns,
     },
     {
       key: "requirements",

@@ -26,6 +26,9 @@ import { AttackPowerType } from "../../calculator/calculator.ts";
 import type { Weapon, WeaponAttackResult } from "../../calculator/calculator.ts";
 import type { SortBy } from "../../search/sortWeapons.ts";
 import getWeaponTableColumns from "./getWeaponTableColumns.tsx";
+import { InsightsTools, type InsightsToolsProps } from "./WeaponInsights.tsx";
+import { metricDefinitions } from "./weaponInsights.ts";
+import { ScalingEfficiencyContext } from "./tableRenderers.tsx";
 import {
   Scrollbar,
   ScrollbarThumb,
@@ -63,8 +66,11 @@ export interface WeaponTableColumnGroupDef {
   sx?: SystemStyleObject<Theme> | ((theme: Theme) => SystemStyleObject<Theme>);
 }
 
-interface Props {
+interface Props extends Omit<InsightsToolsProps, "rows"> {
   regulationVersionName: string;
+  showScalingEfficiency: boolean;
+  showScalingTooltips: boolean;
+  regulationNotice?: ReactNode;
 
   rowGroups: readonly WeaponTableRowGroup[];
   placeholder?: ReactNode;
@@ -228,7 +234,12 @@ const DataRow = memo(function DataRow({
 });
 
 const columnStorageKey =
-  "err-calculator-hidden-columns-v1";
+  "err-calculator-hidden-columns-v3";
+const legacyColumnStorageKey = "err-calculator-hidden-columns-v1";
+const insightHiddenColumns=metricDefinitions.map(([key])=>"insightMetrics:"+key);
+const defaultHiddenColumns = [...["str", "dex", "int", "fai", "arc"].map(
+  attribute => "nextPointAR:" + attribute + "NextPointAR"
+),...insightHiddenColumns];
 
 function getColumnId(
   group: WeaponTableColumnGroupDef,
@@ -256,18 +267,15 @@ function getColumnLabel(
 
 function loadHiddenColumns(): string[] {
   try {
-    const saved = JSON.parse(
-      window.localStorage.getItem(columnStorageKey) ?? "[]"
-    );
-
-    return Array.isArray(saved)
-      ? saved.filter(
-          (value): value is string =>
-            typeof value === "string"
-        )
+    const current = window.localStorage.getItem(columnStorageKey);
+    const previous=window.localStorage.getItem("err-calculator-hidden-columns-v2");
+    const saved = JSON.parse(current ?? previous ?? window.localStorage.getItem(legacyColumnStorageKey) ?? "[]");
+    const valid = Array.isArray(saved)
+      ? saved.filter((value): value is string => typeof value === "string")
       : [];
+    return current === null ? [...new Set([...valid, ...(previous===null?defaultHiddenColumns:insightHiddenColumns)])] : valid;
   } catch {
-    return [];
+    return [...defaultHiddenColumns];
   }
 }
 
@@ -464,7 +472,11 @@ function ColumnPicker({
 }
 
 function WeaponTable({
+  allFilteredRows, pinnedRows, pinnedKeys, onPin, filters, onFilters,
   regulationVersionName,
+  showScalingEfficiency,
+  showScalingTooltips,
+  regulationNotice,
   rowGroups,
   placeholder,
   footer,
@@ -583,13 +595,25 @@ function WeaponTable({
 
   return (
     <>
-      <ColumnPicker
-        groups={allColumnGroups}
-        hidden={hiddenSet}
-        onChange={changeColumnVisibility}
-        onReset={() => setHiddenColumns([])}
-      />
+      <Box display="flex" alignItems="center" flexWrap="wrap" gap={2}>
+        <ColumnPicker
+          groups={allColumnGroups}
+          hidden={hiddenSet}
+          onChange={changeColumnVisibility}
+          onReset={() => setHiddenColumns([...defaultHiddenColumns])}
+        />
+        <InsightsTools rows={rowGroups.flatMap(group=>group.rows)} allFilteredRows={allFilteredRows} pinnedRows={pinnedRows} pinnedKeys={pinnedKeys} onPin={onPin} filters={filters} onFilters={onFilters}/>
+        {Object.values(filters).some(v=>v!==undefined)&&<Button size="small" onClick={()=>onFilters({})}>Clear numeric filters</Button>}
+        {showScalingEfficiency && <Typography variant="caption" component="div" sx={{ ml: { xs: 0, sm: "auto" } }}>
+          Scaling: <Box component="span" sx={{ color: "success.main" }}>Efficient</Box> ·
+          <Box component="span" sx={{ color: theme => theme.palette.mode === "dark" ? "#ffd54f" : "#846000" }}> Diminishing</Box> ·
+          <Box component="span" sx={{ color: theme => theme.palette.mode === "dark" ? "#ffab40" : "#b34d00" }}> Severe</Box> ·
+          <Box component="span" sx={{ color: "text.secondary" }}> Capped</Box>{showScalingTooltips ? " — hover over scaling for cap estimates." : ""}
+        </Typography>}
+      </Box>
+      {regulationNotice}
 
+    <ScalingEfficiencyContext.Provider value={{ colours: showScalingEfficiency, tooltips: showScalingTooltips }}>
     <ScrollArea.Root asChild>
       <WeaponTableBody role="table">
         <ScrollArea.Viewport>
@@ -655,6 +679,7 @@ function WeaponTable({
         </ScrollArea.Scrollbar>
       </WeaponTableBody>
     </ScrollArea.Root>
+    </ScalingEfficiencyContext.Provider>
     </>
   );
 }

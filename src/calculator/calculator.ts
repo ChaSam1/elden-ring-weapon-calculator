@@ -1,9 +1,12 @@
 import { allAttributes, type Attribute, type Attributes } from "./attributes.ts";
 import { AttackPowerType, allDamageTypes, allStatusTypes } from "./attackPowerTypes.ts";
 import type { Weapon } from "./weapon.ts";
+import { makeScalingEfficiency, type ScalingEfficiencyDisplay } from "./scalingEfficiency.ts";
 import { WeaponType } from "./weaponTypes.ts";
 
 interface WeaponAttackOptions {
+  traceContributions?: boolean;
+  skipScalingEfficiency?: boolean;
   weapon: Weapon;
   attributes: Attributes;
   twoHanding?: boolean;
@@ -13,7 +16,18 @@ interface WeaponAttackOptions {
   ineffectiveAttributePenalty?: number;
 }
 
+export interface NextPointARGain {
+  gain: number;
+  displayedGain: number;
+  level: number;
+  atLimit: boolean;
+  requirementMet: boolean;
+}
 export interface WeaponAttackResult {
+  evaluateWeaponScenario?: (attributes: Partial<Attributes>, upgrade?: number, trace?: boolean) => WeaponAttackResult;
+  attributeARContributions?: Partial<Record<AttackPowerType, Partial<Record<Attribute, number>>>>;
+  getNextPointARGain?: (attribute: Attribute) => NextPointARGain | undefined;
+  getScalingEfficiency?: (type?: AttackPowerType, attribute?: Attribute) => ScalingEfficiencyDisplay | undefined;
   attributeBonusMultipliers?: {
     poise: number;
     critical: number;
@@ -81,6 +95,8 @@ export default function getWeaponAttack({
   disableTwoHandingAttackPowerBonus,
   includeArcaneBonus,
   ineffectiveAttributePenalty = 0.4,
+  skipScalingEfficiency = false,
+  traceContributions = false,
 }: WeaponAttackOptions): WeaponAttackResult {
   const adjustedAttributes = adjustAttributesForTwoHanding({ twoHanding, weapon, attributes });
 
@@ -88,6 +104,7 @@ export default function getWeaponAttack({
     .filter(([attribute, requirement]) => adjustedAttributes[attribute] < requirement)
     .map(([attribute]) => attribute);
 
+  const attributeARContributions: WeaponAttackResult["attributeARContributions"] = traceContributions ? {} : undefined;
   const ineffectiveAttackPowerTypes: AttackPowerType[] = [];
 
   const baseAttackPower: Partial<Record<AttackPowerType, number>> = {};
@@ -136,6 +153,7 @@ export default function getWeaponAttack({
       const effectiveAttributes =
         !disableTwoHandingAttackPowerBonus && isDamageType ? adjustedAttributes : attributes;
       for (const attribute of allAttributes) {
+        const scalingBeforeAttribute = totalScaling;
         const attributeCorrect = scalingAttributes[attribute];
         if (attributeCorrect) {
           let scaling: number;
@@ -165,6 +183,10 @@ export default function getWeaponAttack({
               weapon.calcCorrectGraphs[attackPowerType][effectiveAttributes[attribute]] * scaling;
           }
         }
+        if (attributeARContributions && isDamageType) {
+          const contributions = attributeARContributions[attackPowerType] ??= {};
+          contributions[attribute] = (totalScaling - scalingBeforeAttribute) * currentBaseAttackPower;
+        }
       }
     }
 
@@ -193,7 +215,47 @@ export default function getWeaponAttack({
     scalingPercent[attackPowerType] = (totalScaling - 1) * 100
   }
 
+  let nextPointCache: Map<Attribute, NextPointARGain | undefined> | undefined;
   return {
+    attributeARContributions,
+    evaluateWeaponScenario: skipScalingEfficiency ? undefined : (changes, level = upgradeLevel, trace = false) => getWeaponAttack({
+      weapon, attributes: { ...attributes, ...changes }, twoHanding,
+      upgradeLevel: Math.max(0, Math.min(weapon.attack.length - 1, Math.trunc(level))),
+      disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty,
+      skipScalingEfficiency: true, traceContributions: trace,
+    }),
+    getNextPointARGain: skipScalingEfficiency ? undefined : (attribute) => {
+      nextPointCache ??= new Map();
+      if (nextPointCache.has(attribute)) return nextPointCache.get(attribute);
+      const level = attributes[attribute];
+      let result: NextPointARGain | undefined;
+      if (Number.isInteger(level) && level >= 1 && level <= 99) {
+        const total = allDamageTypes.reduce<number>((sum, type) => sum + (attackPower[type] ?? 0), 0);
+        if (Number.isFinite(total)) {
+          if (level === 99) {
+            result = { gain: 0, displayedGain: 0, level, atLimit: true, requirementMet: false };
+          } else {
+            const next = getWeaponAttack({
+              weapon, attributes: { ...attributes, [attribute]: level + 1 },
+              twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus,
+              includeArcaneBonus, ineffectiveAttributePenalty, skipScalingEfficiency: true,
+            });
+            const nextTotal = allDamageTypes.reduce<number>((sum, type) => sum + (next.attackPower[type] ?? 0), 0);
+            if (Number.isFinite(nextTotal)) {
+              const delta = nextTotal - total;
+              result = {
+                gain: Math.abs(delta) < 1e-8 ? 0 : delta,
+                displayedGain: Math.floor(nextTotal + 1e-9) - Math.floor(total + 1e-9),
+                level, atLimit: false,
+                requirementMet: ineffectiveAttributes.includes(attribute) && !next.ineffectiveAttributes.includes(attribute),
+              };
+            }
+          }
+        }
+      }
+      nextPointCache.set(attribute, result);
+      return result;
+    },
     attributeBonusMultipliers: weapon.attributeBonuses
       ? {
           poise: weapon.attributeBonuses.poise[
@@ -207,6 +269,19 @@ export default function getWeaponAttack({
           ] ?? 1,
         }
       : undefined,
+    getScalingEfficiency: skipScalingEfficiency ? undefined : makeScalingEfficiency({
+      weapon, attributes, upgradeLevel, ineffectiveAttackPowerTypes,
+      requirementStrength: level => adjustAttributesForTwoHanding({
+        weapon, twoHanding, attributes: { ...attributes, str: level },
+      }).str,
+      effectiveStrength: level => disableTwoHandingAttackPowerBonus ? level :
+        adjustAttributesForTwoHanding({ weapon, twoHanding, attributes: { ...attributes, str: level } }).str,
+      evaluate: candidate => getWeaponAttack({
+        weapon, attributes: candidate, twoHanding, upgradeLevel,
+        disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty,
+        skipScalingEfficiency: true,
+      }).attackPower,
+    }),
     upgradeLevel,
     baseAttackPower,
     scalingPercent,

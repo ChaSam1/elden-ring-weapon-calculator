@@ -19,7 +19,10 @@ import {
 import type { WeaponOption } from "../WeaponPicker.tsx";
 import { allWeakRateTypes, type WeakRateType } from "../../calculator/weakRates.ts";
 
+import { matchesNumeric, weaponKey, type NumericFilters } from "./weaponInsights.ts";
 interface WeaponTableRowsOptions {
+  numericFilters: NumericFilters;
+  pinnedKeys: readonly string[];
   weapons: readonly Weapon[];
   regulationVersion: RegulationVersion;
   offset: number;
@@ -40,6 +43,8 @@ interface WeaponTableRowsOptions {
 }
 
 interface WeaponTableRowsResult {
+  allFilteredRows: readonly WeaponTableRowData[];
+  pinnedRows: readonly WeaponTableRowData[];
   rowGroups: readonly WeaponTableRowGroup[];
 
   /** Attack power types included in at least one weapon in the filtered results */
@@ -71,6 +76,8 @@ const useWeaponTableRows = ({
 }: WeaponTableRowsOptions): WeaponTableRowsResult => {
   // Defer filtering based on app state changes because this can be CPU intensive if done while
   // busy rendering
+  const numericFilters = useDeferredValue(options.numericFilters);
+  const pinnedKeys = useDeferredValue(options.pinnedKeys);
   const attributes = useDeferredValue(options.attributes);
   const twoHanding = useDeferredValue(options.twoHanding);
   const weaponTypes = useDeferredValue(options.weaponTypes);
@@ -94,8 +101,8 @@ const useWeaponTableRows = ({
     return tmp;
   }, [weapons]);
 
-  const [filteredRows, attackPowerTypes, weakRateTypes, spellScaling] = useMemo<
-    [WeaponTableRowData[], Set<AttackPowerType>, Set<WeakRateType>, boolean]
+  const [filteredRows, attackPowerTypes, weakRateTypes, spellScaling, pinnedRows] = useMemo<
+    [WeaponTableRowData[], Set<AttackPowerType>, Set<WeakRateType>, boolean, WeaponTableRowData[]]
   >(() => {
     const includedDamageTypes = new Set<AttackPowerType>();
     const includedWeakRateTypes = new Set<WeakRateType>();
@@ -118,7 +125,7 @@ const useWeaponTableRows = ({
       ),
     });
 
-    const rows = filteredWeapons.map((weapon): WeaponTableRowData => {
+    function calculateRow(weapon: Weapon): WeaponTableRowData {
       let upgradeLevel = 0;
       if (weapon.attack.length - 1 === maxSpecialUpgradeLevel) {
         upgradeLevel = specialUpgradeLevel;
@@ -136,6 +143,10 @@ const useWeaponTableRows = ({
         ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty,
       });
 
+      return [weapon, weaponAttackResult];
+    }
+    const rows = filteredWeapons.map(calculateRow).filter(row => matchesNumeric(row,numericFilters));
+    for (const [weapon, weaponAttackResult] of rows) {
       for (const statusType of allAttackPowerTypes) {
         if (weaponAttackResult.attackPower[statusType]) {
           includedDamageTypes.add(statusType);
@@ -152,10 +163,13 @@ const useWeaponTableRows = ({
         includeSpellScaling = true;
       }
 
-      return [weapon, weaponAttackResult];
-    });
-
-    return [rows, includedDamageTypes, includedWeakRateTypes, includeSpellScaling];
+    }
+    const pinnedSet = new Set(pinnedKeys);
+    const resultMap = new Map(rows.map(row => [weaponKey(row[0]), row]));
+    const pinned = weapons.filter(w => pinnedSet.has(weaponKey(w))).map(w => resultMap.get(weaponKey(w)) ?? calculateRow(w));
+    const pinMap = new Map(pinned.map(row => [weaponKey(row[0]), row]));
+    const orderedPins = pinnedKeys.flatMap(key => {const row=pinMap.get(key);return row?[row]:[];});
+    return [rows, includedDamageTypes, includedWeakRateTypes, includeSpellScaling, orderedPins];
   }, [
     attributes,
     twoHanding,
@@ -171,6 +185,7 @@ const useWeaponTableRows = ({
     uninfusableWeaponTypes,
     selectedWeapons,
     disableWeaponTypeFilter,
+    numericFilters, pinnedKeys,
   ]);
 
   const memoizedAttackPowerTypes = useMemo(
@@ -218,6 +233,8 @@ const useWeaponTableRows = ({
 
   return {
     rowGroups,
+    allFilteredRows: filteredRows,
+    pinnedRows,
     attackPowerTypes: memoizedAttackPowerTypes,
     weakRateTypes: memoizedWeakRateTypes,
     spellScaling,

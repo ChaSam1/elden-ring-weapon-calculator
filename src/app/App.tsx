@@ -17,6 +17,7 @@ import {
 import ArrowBackIcon from "@mui/icons-material/ArrowBackRounded";
 import WeaponListSettings from "./WeaponListSettings.tsx";
 import WeaponTable from "./weaponTable/WeaponTable.tsx";
+import type { NumericFilters } from "./weaponTable/weaponInsights.ts";
 import useWeaponTableRows from "./weaponTable/useWeaponTableRows.tsx";
 import theme from "./theme.ts";
 import regulationVersions from "./regulationVersions.tsx";
@@ -136,6 +137,24 @@ export default function App() {
     setReverse,
     setSelectedWeapons,
   } = useAppState();
+  const [showScalingEfficiency, setShowScalingEfficiency] = useState(() => {
+    try { return window.localStorage.getItem("err-scaling-efficiency-v1") !== "false"; }
+    catch { return true; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("err-scaling-efficiency-v1", String(showScalingEfficiency)); }
+    catch { /* optional storage */ }
+  }, [showScalingEfficiency]);
+  const [showScalingTooltips, setShowScalingTooltips] = useState(() => {
+    try {
+      const stored = window.localStorage.getItem("err-scaling-efficiency-tooltips-v1");
+      return (stored ?? window.localStorage.getItem("err-scaling-efficiency-v1")) !== "false";
+    } catch { return true; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("err-scaling-efficiency-tooltips-v1", String(showScalingTooltips)); }
+    catch { /* optional storage */ }
+  }, [showScalingTooltips]);
 
   const { isMobile, menuOpen, menuOpenMobile, onMenuOpenChanged } = useMenuState();
 
@@ -146,7 +165,15 @@ export default function App() {
 
   const regulationVersion = regulationVersions[regulationVersionName];
 
-  const { rowGroups, attackPowerTypes, weakRateTypes, spellScaling, total } = useWeaponTableRows({
+  const [numericFilters,setNumericFilters]=useState<NumericFilters>({});
+  const [savedPins,setSavedPins]=useState<Record<string,string[]>>(()=>{
+    try {const p=JSON.parse(window.localStorage.getItem("err-pinned-weapons-v1")??"{}");return Object.fromEntries(Object.entries(p).filter(([,v])=>Array.isArray(v)&&v.every(x=>typeof x==="string"))) as Record<string,string[]>;} catch{return {};}
+  });
+  useEffect(()=>{try{window.localStorage.setItem("err-pinned-weapons-v1",JSON.stringify(savedPins));}catch{/* optional */}},[savedPins]);
+  const pinnedKeys=useMemo(()=>savedPins[regulationVersionName]??[],[savedPins,regulationVersionName]);
+  function togglePin(id:string){setSavedPins(prev=>{const current=prev[regulationVersionName]??[];return {...prev,[regulationVersionName]:current.includes(id)?current.filter(x=>x!==id):[...current,id]};});}
+  const { rowGroups, attackPowerTypes, weakRateTypes, spellScaling, total, allFilteredRows, pinnedRows } = useWeaponTableRows({
+    numericFilters, pinnedKeys,
     weapons,
     regulationVersion,
     offset,
@@ -205,8 +232,21 @@ export default function App() {
   } else {
     mainContent = (
       <WeaponTable
+        showScalingEfficiency={showScalingEfficiency}
+        showScalingTooltips={showScalingTooltips}
+        regulationNotice={
+          <RegulationVersionAlert key={regulationVersionName}>
+            {regulationVersion.info}
+          </RegulationVersionAlert>
+        }
         regulationVersionName={regulationVersionName}
         rowGroups={rowGroups}
+        allFilteredRows={allFilteredRows}
+        pinnedRows={pinnedRows}
+        pinnedKeys={pinnedKeys}
+        onPin={togglePin}
+        filters={numericFilters}
+        onFilters={setNumericFilters}
         placeholder={tablePlaceholder}
         footer={tableFooter}
         sortBy={sortBy}
@@ -351,6 +391,10 @@ export default function App() {
 
         <Box display="grid" sx={{ gap: 2 }}>
           <WeaponListSettings
+            showScalingEfficiency={showScalingEfficiency}
+            showScalingTooltips={showScalingTooltips}
+            onShowScalingEfficiencyChanged={setShowScalingEfficiency}
+            onShowScalingTooltipsChanged={setShowScalingTooltips}
             breakpoint={menuOpen ? "lg" : "md"}
             attributes={attributes}
             twoHanding={twoHanding}
@@ -373,10 +417,6 @@ export default function App() {
             onNumericalScalingChanged={setNumericalScaling}
             onIncludeArcaneBonusChanged={setIncludeArcaneBonus}
           />
-
-          <RegulationVersionAlert key={regulationVersionName}>
-            {regulationVersion.info}
-          </RegulationVersionAlert>
 
           {mainContent}
 
