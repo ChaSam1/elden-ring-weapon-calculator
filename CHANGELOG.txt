@@ -43,6 +43,8 @@ by the Reforged mod itself.
   version notice, as well as the existing DLC weapon filtering capability.
 - Updated the application title, metadata, repository link and footer for
   the Reforged fork while retaining credit to the original project.
+- Updated the top-right GitHub icon to link directly to the maintained
+  reforged-v2.3.10.1 source branch.
 - Updated the README and website footer to explicitly credit Tom Clark as
   the original creator, ManDude as the upstream fork author and ChaSam1 as
   the current fork maintainer. Added links to their respective repositories.

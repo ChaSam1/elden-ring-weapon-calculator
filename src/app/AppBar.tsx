@@ -40,7 +40,7 @@ function AppBar({ menuOpen, onMenuOpenChanged }: Props) {
         edge="end"
         aria-label="GitHub Repository"
         title={help("Open the source repository, documentation and changelog on GitHub.")}
-        href="https://github.com/ChaSam1/elden-ring-weapon-calculator"
+        href="https://github.com/ChaSam1/elden-ring-weapon-calculator/tree/reforged-v2.3.10.1"
         target="_blank"
         rel="noopener noreferrer"
       >
