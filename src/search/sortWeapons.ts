@@ -31,12 +31,14 @@ export type SortBy =
 /**
  * Sort and paginate a filtered list of weapons for display in the weapon table
  */
+import type { SecondarySort } from "../app/weaponTable/tablePreferences.ts";
 export function sortWeapons(
   rows: readonly WeaponTableRowData[],
   sortBy: SortBy,
   reverse: boolean,
+  secondary?: SecondarySort,
 ): WeaponTableRowData[] {
-  const getSortValue = ((): ((row: WeaponTableRowData) => number | string) => {
+  const getSortValueFor = (sortBy: SortBy): ((row: WeaponTableRowData) => number | string) => {
     if (isInsightMetric(sortBy)) return row => -(insightMetric(row,sortBy) ?? -Infinity);
     if (sortBy === "name") {
       return ([weapon]) => `${weapon.weaponName},${weapon.affinityId.toString().padStart(4, "0")}`;
@@ -132,9 +134,8 @@ export function sortWeapons(
     }
 
     return () => "";
-  })();
-
-  return [...rows].sort((row1, row2) =>
-    getSortValue(row1) > getSortValue(row2) !== reverse ? 1 : -1,
-  );
+  };
+  const primary=getSortValueFor(sortBy), tie=secondary&&secondary.key!==sortBy?getSortValueFor(secondary.key):undefined;
+  const compare=(a:number|string,b:number|string)=>a===b?0:a>b?1:a<b?-1:0;
+  return [...rows].sort((a,b)=>compare(primary(a),primary(b))*(reverse?-1:1)||(tie?compare(tie(a),tie(b))*(secondary?.reverse?-1:1):0));
 }

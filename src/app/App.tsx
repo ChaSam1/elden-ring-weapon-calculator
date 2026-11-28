@@ -18,6 +18,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBackRounded";
 import WeaponListSettings from "./WeaponListSettings.tsx";
 import WeaponTable from "./weaponTable/WeaponTable.tsx";
 import type { NumericFilters } from "./weaponTable/weaponInsights.ts";
+import { loadSecondary, readStored, saveStored, type SecondarySort } from "./weaponTable/tablePreferences.ts";
 import useWeaponTableRows from "./weaponTable/useWeaponTableRows.tsx";
 import theme from "./theme.ts";
 import regulationVersions from "./regulationVersions.tsx";
@@ -165,7 +166,10 @@ export default function App() {
 
   const regulationVersion = regulationVersions[regulationVersionName];
 
-  const [numericFilters,setNumericFilters]=useState<NumericFilters>({});
+  const [numericFilters,setNumericFilters]=useState<NumericFilters>(()=>readStored("err-numeric-filters-v1",{}));
+  const [secondarySort,setSecondarySort]=useState<SecondarySort|undefined>(loadSecondary);
+  useEffect(()=>saveStored("err-secondary-sort-v1",secondarySort??null),[secondarySort]);
+  useEffect(()=>saveStored("err-numeric-filters-v1",numericFilters),[numericFilters]);
   const [savedPins,setSavedPins]=useState<Record<string,string[]>>(()=>{
     try {const p=JSON.parse(window.localStorage.getItem("err-pinned-weapons-v1")??"{}");return Object.fromEntries(Object.entries(p).filter(([,v])=>Array.isArray(v)&&v.every(x=>typeof x==="string"))) as Record<string,string[]>;} catch{return {};}
   });
@@ -173,7 +177,7 @@ export default function App() {
   const pinnedKeys=useMemo(()=>savedPins[regulationVersionName]??[],[savedPins,regulationVersionName]);
   function togglePin(id:string){setSavedPins(prev=>{const current=prev[regulationVersionName]??[];return {...prev,[regulationVersionName]:current.includes(id)?current.filter(x=>x!==id):[...current,id]};});}
   const { rowGroups, attackPowerTypes, weakRateTypes, spellScaling, total, allFilteredRows, pinnedRows } = useWeaponTableRows({
-    numericFilters, pinnedKeys,
+    numericFilters, pinnedKeys, secondarySort,
     weapons,
     regulationVersion,
     offset,
@@ -247,6 +251,7 @@ export default function App() {
         onPin={togglePin}
         filters={numericFilters}
         onFilters={setNumericFilters}
+        secondarySort={secondarySort} onSecondarySort={setSecondarySort}
         placeholder={tablePlaceholder}
         footer={tableFooter}
         sortBy={sortBy}

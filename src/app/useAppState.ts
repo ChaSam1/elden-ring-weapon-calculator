@@ -6,6 +6,7 @@ import regulationVersions from "./regulationVersions.tsx";
 import { dlcWeaponTypes } from "./uiUtils.ts";
 import { type WeaponOption } from "./WeaponPicker.tsx";
 import { allAttributes, minimumAttributes } from "../calculator/attributes.ts";
+import { importSharedConfig } from "./shareSettings.ts";
 
 interface AppState {
   readonly regulationVersionName: RegulationVersionName;
@@ -96,6 +97,20 @@ function getInitialAppState() {
     appState.regulationVersionName = regulationVersionName as RegulationVersionName;
   }
 
+  const shared=importSharedConfig();
+  if(shared){
+    const next={...appState};
+    if(typeof shared.regulationVersionName==="string"&&Object.prototype.hasOwnProperty.call(regulationVersions,shared.regulationVersionName))next.regulationVersionName=shared.regulationVersionName as RegulationVersionName;
+    if(shared.attributes&&typeof shared.attributes==="object"){const attrs=shared.attributes as Partial<Attributes>;next.attributes={...next.attributes};for(const a of allAttributes){const n=attrs[a];if(typeof n==="number"&&Number.isFinite(n))next.attributes[a]=Math.max(minimumAttributes[a],Math.min(99,Math.trunc(n)));}}
+    if(typeof shared.upgradeLevel==="number"&&Number.isFinite(shared.upgradeLevel))next.upgradeLevel=Math.max(0,Math.min(25,Math.trunc(shared.upgradeLevel)));
+    for(const key of ["twoHanding","includeDLC","includeArcaneBonus","effectiveOnly","splitDamage","showBaseDamage","groupWeaponTypes","numericalScaling","showScalingAsPercent","reverse"] as const){if(typeof shared[key]==="boolean")next[key]=shared[key] as boolean;}
+    if(Array.isArray(shared.weaponTypes)&&shared.weaponTypes.every(n=>typeof n==="number"&&Number.isInteger(n)))next.weaponTypes=shared.weaponTypes as WeaponType[];
+    if(Array.isArray(shared.affinityIds)&&shared.affinityIds.every(n=>typeof n==="number"&&Number.isInteger(n)))next.affinityIds=shared.affinityIds;
+    if(typeof shared.sortBy==="string"&&shared.sortBy.length<80)next.sortBy=shared.sortBy as SortBy;
+    if(Array.isArray(shared.selectedWeapons)&&shared.selectedWeapons.every(v=>v&&typeof v.label==="string"&&typeof v.value==="string"&&typeof v.type==="string"))next.selectedWeapons=shared.selectedWeapons.map(v=>({label:v.label,value:v.value,type:v.type}));
+    Object.assign(appState,next);
+    try{localStorage.setItem("appState",JSON.stringify(appState));const url=new URL(window.location.href);url.searchParams.delete("config");window.history.replaceState(null,"",url.toString());}catch{/* optional */}
+  }
   appState.attributes = { ...appState.attributes };
 
 for (const attribute of allAttributes) {

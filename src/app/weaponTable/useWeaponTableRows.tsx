@@ -20,7 +20,9 @@ import type { WeaponOption } from "../WeaponPicker.tsx";
 import { allWeakRateTypes, type WeakRateType } from "../../calculator/weakRates.ts";
 
 import { matchesNumeric, weaponKey, type NumericFilters } from "./weaponInsights.ts";
+import type { SecondarySort } from "./tablePreferences.ts";
 interface WeaponTableRowsOptions {
+  secondarySort?: SecondarySort;
   numericFilters: NumericFilters;
   pinnedKeys: readonly string[];
   weapons: readonly Weapon[];
@@ -72,6 +74,7 @@ const useWeaponTableRows = ({
   disableWeaponTypeFilter,
   sortBy,
   reverse,
+  secondarySort,
   ...options
 }: WeaponTableRowsOptions): WeaponTableRowsResult => {
   // Defer filtering based on app state changes because this can be CPU intensive if done while
@@ -214,7 +217,7 @@ const useWeaponTableRows = ({
           rowGroups.push({
             key: weaponType.toString(),
             name: weaponTypeLabels.get(weaponType)!,
-            rows: sortWeapons(rowsByWeaponType[weaponType]!, sortBy, reverse),
+            rows: sortWeapons(rowsByWeaponType[weaponType]!, sortBy, reverse, secondarySort),
           });
         }
       });
@@ -225,11 +228,11 @@ const useWeaponTableRows = ({
       ? [
           {
             key: "allWeapons",
-            rows: sortWeapons(filteredRows, sortBy, reverse).slice(offset, limit),
+            rows: sortWeapons(filteredRows, sortBy, reverse, secondarySort).slice(offset, limit),
           },
         ]
       : [];
-  }, [filteredRows, reverse, sortBy, groupWeaponTypes, offset, limit]);
+  }, [filteredRows, reverse, sortBy, groupWeaponTypes, offset, limit, secondarySort]);
 
   return {
     rowGroups,
