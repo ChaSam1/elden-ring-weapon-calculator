@@ -1,3 +1,4 @@
+import { useHelpTitle, columnHelp } from "../controlHelp.ts";
 import { normalizePresets, validPresetName, readJSON, type ColumnPresets } from "../settingsValidation.ts";
 import { memo, type ReactNode, useState, useEffect, isValidElement, useMemo } from "react";
 import {
@@ -76,6 +77,7 @@ export const ColumnPicker = memo(function ColumnPicker({
   groups, hidden, onChange, onReset, layout, onLayout, secondarySort,
   onSecondarySort, onApplyHidden,
 }: ColumnPickerProps) {
+  const help = useHelpTitle();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState(0);
   const [category, setCategory] = useState("attack");
@@ -148,7 +150,7 @@ export const ColumnPicker = memo(function ColumnPicker({
   return (
     <>
       <Box display="flex" alignItems="center" flexWrap="wrap" gap={1}>
-        <Button variant="outlined" size="small" onClick={openDialog}>Customize Columns</Button>
+        <Button title={help("Choose visible columns, change column order, freeze columns, configure layout, save presets and share settings.")} variant="outlined" size="small" onClick={openDialog}>Customize Columns</Button>
         <Typography variant="caption" color="text.secondary">{visibleCount} / {allIds.length} optional columns</Typography>
       </Box>
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="md"
@@ -161,23 +163,23 @@ export const ColumnPicker = memo(function ColumnPicker({
         </DialogTitle>
         <Tabs value={tab} onChange={(_, value: number) => setTab(value)} variant="scrollable" scrollButtons="auto"
           aria-label="Column customization sections" sx={{ px: { xs: 1, sm: 3 }, flexShrink: 0 }}>
-          <Tab label="Columns" id="err-columns-tab" aria-controls="err-columns-panel" />
-          <Tab label="Layout" id="err-layout-tab" aria-controls="err-layout-panel" />
-          <Tab label="Presets & sharing" id="err-presets-tab" aria-controls="err-presets-panel" />
+          <Tab label="Columns" title={help("Choose visible statistics and their order.")} id="err-columns-tab" aria-controls="err-columns-panel" />
+          <Tab label="Layout" title={help("Change the table layout, performance and sorting options.")} id="err-layout-tab" aria-controls="err-layout-panel" />
+          <Tab label="Presets & sharing" title={help("Save reusable column layouts and share calculator settings.")} id="err-presets-tab" aria-controls="err-presets-panel" />
         </Tabs>
         {open && <DialogContent dividers sx={{ p: { xs: 1.5, sm: 3 }, minHeight: { sm: 390 } }}>
           {tab === 0 && <Box role="tabpanel" id="err-columns-panel" aria-labelledby="err-columns-tab">
             <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 2 }}>
-              <TextField size="small" label="Search all columns" value={query} onChange={e => setQuery(e.target.value)} sx={{ flex: "1 1 180px" }} />
-              {query && <Button size="small" onClick={() => setQuery("")}>Clear search</Button>}
-              <Button size="small" variant="outlined" onClick={() => onChange(allIds, false)}>Show all</Button>
-              <Button size="small" variant="outlined" onClick={() => onChange(allIds, true)}>Hide all</Button>
-              <Button size="small" onClick={onReset}>Reset defaults</Button>
+              <TextField size="small" label="Search all columns" title={help("Search all column categories by name.")} value={query} onChange={e => setQuery(e.target.value)} sx={{ flex: "1 1 180px" }} />
+              {query && <Button size="small" title={help("Clear the column search.")} onClick={() => setQuery("")}>Clear search</Button>}
+              <Button size="small" variant="outlined" title={help("Show every optional column.")} onClick={() => onChange(allIds, false)}>Show all</Button>
+              <Button size="small" variant="outlined" title={help("Hide optional columns while keeping the main weapon name.")} onClick={() => onChange(allIds, true)}>Hide all</Button>
+              <Button size="small" title={help("Restore default column visibility.")} onClick={onReset}>Reset defaults</Button>
             </Box>
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "210px minmax(0,1fr)" }, gap: 2 }}>
               <Box component="nav" aria-label="Column categories" sx={{ minWidth: 0 }}>
                 <Box sx={{ display: { xs: "block", sm: "none" }, mb: 1 }}>
-                  <TextField select fullWidth size="small" label="Category" value={activeCategory} onChange={e => chooseCategory(e.target.value)}>
+                  <TextField select fullWidth size="small" label="Category" title={help("Choose the category of columns to customize.")} value={activeCategory} onChange={e => chooseCategory(e.target.value)}>
                     {optionalGroups.map(g => <MenuItem key={g.key} value={g.key}>{groupLabel(g)}</MenuItem>)}
                   </TextField>
                 </Box>
@@ -220,7 +222,7 @@ export const ColumnPicker = memo(function ColumnPicker({
                       </Box>
                     </Box>
                     <Box sx={{ display: "flex", alignItems: "center", px: 1, py: 0.25, borderBottom: 1, borderColor: "divider" }}>
-                      <FormControlLabel sx={{ m: 0 }} label={<Typography variant="body2">Show entire category</Typography>}
+                      <FormControlLabel title={help("Show or hide all columns in this category.")} sx={{ m: 0 }} label={<Typography variant="body2">Show entire category</Typography>}
                         control={<Checkbox size="small" checked={count === ids.length} indeterminate={count > 0 && count < ids.length} onChange={() => onChange(ids, count === ids.length)} />} />
                     </Box>
                     <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 68px 44px", alignItems: "center", px: 1.25, py: 0.75, bgcolor: "action.hover", borderBottom: 1, borderColor: "divider" }}>
@@ -236,7 +238,7 @@ export const ColumnPicker = memo(function ColumnPicker({
                       return <Box key={id} sx={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 68px 44px", alignItems: "center", px: 1, minHeight: 46,
                         borderBottom: index < g.columns.length - 1 ? 1 : 0, borderColor: "divider", "&:hover": { bgcolor: "action.hover" } }}>
                         <FormControlLabel sx={{ m: 0, minWidth: 0, py: 0.25, "& .MuiFormControlLabel-label": { minWidth: 0 } }}
-                          label={<Typography variant="body2" title={description} sx={{ overflowWrap: "anywhere" }}>{label}</Typography>}
+                          label={<Typography variant="body2" title={help(columnHelp(g.key, c.key) + " Check to show this column.") ?? description} sx={{ overflowWrap: "anywhere" }}>{label}</Typography>}
                           control={<Checkbox size="small" checked={!hidden.has(id)} onChange={e => onChange([id], !e.target.checked)} />} />
                         <Box sx={{ display: "flex", justifyContent: "center" }}>
                           <Tooltip title="Move column earlier"><span><IconButton size="small" color="primary" aria-label={`Move ${label} earlier`} disabled={position === 0} onClick={() => moveColumn(g.key, id, -1)}><ArrowBackIcon fontSize="small" /></IconButton></span></Tooltip>
@@ -261,48 +263,48 @@ export const ColumnPicker = memo(function ColumnPicker({
             <Typography variant="subtitle1" fontWeight={600}>Table display</Typography>
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}>
               {layoutOptions.map(([key, label, description]) => <Box key={key} sx={{ border: 1, borderColor: "divider", borderRadius: 1, p: 1 }}>
-                <FormControlLabel sx={{ m: 0, alignItems: "flex-start" }} control={<Checkbox size="small" checked={layout[key]} onChange={e => onLayout({ ...layout, [key]: e.target.checked })} />}
+                <FormControlLabel title={help(description)} sx={{ m: 0, alignItems: "flex-start" }} control={<Checkbox size="small" checked={layout[key]} onChange={e => onLayout({ ...layout, [key]: e.target.checked })} />}
                   label={<Box sx={{ pt: 0.65 }}><Typography variant="body2" fontWeight={600}>{label}</Typography><Typography variant="caption" color="text.secondary" display="block">{description}</Typography></Box>} />
               </Box>)}
             </Box>
             <Divider />
             <Typography variant="subtitle1" fontWeight={600}>Sorting</Typography>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-              <TextField select size="small" label="Secondary sort (tie-breaker)" value={secondarySort?.key ?? ""} onChange={e => onSecondarySort(e.target.value ? { key: e.target.value as SortBy, reverse: secondarySort?.reverse ?? false } : undefined)} sx={{ flex: "1 1 220px" }}>
+              <TextField select size="small" label="Secondary sort (tie-breaker)" title={help("Break ties in the primary sort using another statistic.")} value={secondarySort?.key ?? ""} onChange={e => onSecondarySort(e.target.value ? { key: e.target.value as SortBy, reverse: secondarySort?.reverse ?? false } : undefined)} sx={{ flex: "1 1 220px" }}>
                 <MenuItem value="">None</MenuItem>{sortOptions.map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
                 {secondarySort && !sortOptions.some(([key]) => key === secondarySort.key) && <MenuItem value={secondarySort.key}>{secondarySort.key} (not visible)</MenuItem>}
               </TextField>
-              {secondarySort && <FormControlLabel label="Reverse secondary" control={<Checkbox checked={secondarySort.reverse} onChange={e => onSecondarySort({ ...secondarySort, reverse: e.target.checked })} />} />}
+              {secondarySort && <FormControlLabel title={help("Reverse the direction of the secondary sort only.")} label="Reverse secondary" control={<Checkbox checked={secondarySort.reverse} onChange={e => onSecondarySort({ ...secondarySort, reverse: e.target.checked })} />} />}
             </Box>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-              <Button variant="outlined" size="small" onClick={() => onLayout(defaultLayout)}>Reset layout</Button>
+              <Button variant="outlined" size="small" title={help("Restore default layout, column ordering and freezing.")} onClick={() => onLayout(defaultLayout)}>Reset layout</Button>
               <Typography variant="caption" color="text.secondary">Restores display options, column order and frozen columns.</Typography>
             </Box>
           </Box>}
           {tab === 2 && <Box role="tabpanel" id="err-presets-panel" aria-labelledby="err-presets-tab" sx={{ display: "grid", gap: 2 }}>
             <Box><Typography variant="subtitle1" fontWeight={600}>Quick presets</Typography><Typography variant="body2" color="text.secondary">Change the visible columns for a particular comparison.</Typography></Box>
-            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>{quickPresets.map(([label, keys]) => <Button key={label} variant="outlined" size="small" onClick={() => onApplyHidden(allIds.filter(id => !(keys as readonly string[]).includes(id.split(":")[0])))}>{label}</Button>)}</Box>
+            <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>{quickPresets.map(([label, keys]) => <Button key={label} title={help(`Show the ${label} preset columns without changing character attributes.`)} variant="outlined" size="small" onClick={() => onApplyHidden(allIds.filter(id => !(keys as readonly string[]).includes(id.split(":")[0])))}>{label}</Button>)}</Box>
             <Divider />
             <Box><Typography variant="subtitle1" fontWeight={600}>Saved presets</Typography><Typography variant="body2" color="text.secondary">Save visibility, ordering and display options as a reusable layout.</Typography></Box>
             <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-              <TextField size="small" label="Preset name" value={presetName} onChange={e => setPresetName(e.target.value)} sx={{ flex: "1 1 180px" }} />
-              <Button variant="outlined" size="small" disabled={!validPresetName(presetName.trim())} onClick={savePreset}>{presets[presetName.trim()] ? "Update preset" : "Save current"}</Button>
+              <TextField size="small" label="Preset name" title={help("Name a reusable column visibility and layout preset.")} value={presetName} onChange={e => setPresetName(e.target.value)} sx={{ flex: "1 1 180px" }} />
+              <Button variant="outlined" size="small" disabled={!validPresetName(presetName.trim())} title={help("Save the current visibility and layout under the entered preset name.")} onClick={savePreset}>{presets[presetName.trim()] ? "Update preset" : "Save current"}</Button>
             </Box>
             <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-              <TextField select size="small" label="Saved preset" value={selectedPreset} onChange={e => setSelectedPreset(e.target.value)} sx={{ flex: "1 1 180px" }}><MenuItem value="">Select preset</MenuItem>{Object.keys(presets).map(name => <MenuItem key={name} value={name}>{name}</MenuItem>)}</TextField>
-              <Button size="small" variant="outlined" disabled={!selected} onClick={() => { if (selected) { onApplyHidden(selected.hidden); onLayout(normalizeLayout(selected.layout)); } }}>Load</Button>
-              <Button size="small" disabled={!selected} onClick={() => { setPresets(p => Object.fromEntries(Object.entries(p).filter(([name]) => name !== selectedPreset))); setSelectedPreset(""); }}>Delete</Button>
+              <TextField select size="small" label="Saved preset" title={help("Select a previously saved layout to load or delete.")} value={selectedPreset} onChange={e => setSelectedPreset(e.target.value)} sx={{ flex: "1 1 180px" }}><MenuItem value="">Select preset</MenuItem>{Object.keys(presets).map(name => <MenuItem key={name} value={name}>{name}</MenuItem>)}</TextField>
+              <Button size="small" variant="outlined" disabled={!selected} title={help("Apply the selected saved visibility and layout.")} onClick={() => { if (selected) { onApplyHidden(selected.hidden); onLayout(normalizeLayout(selected.layout)); } }}>Load</Button>
+              <Button size="small" disabled={!selected} title={help("Delete the selected saved preset without changing the current layout.")} onClick={() => { setPresets(p => Object.fromEntries(Object.entries(p).filter(([name]) => name !== selectedPreset))); setSelectedPreset(""); }}>Delete</Button>
             </Box>
             <Divider />
             <Box><Typography variant="subtitle1" fontWeight={600}>Share settings</Typography><Typography variant="body2" color="text.secondary">Create a link to the current calculator settings. Personal favourites and saved presets are not included.</Typography></Box>
-            <Box><Button variant="outlined" size="small" onClick={generateShareLink}>Generate share link</Button></Box>
+            <Box><Button variant="outlined" size="small" title={help("Create a URL containing your current shareable settings.")} onClick={generateShareLink}>Generate share link</Button></Box>
             {shareError && <Alert severity="warning">{shareError}</Alert>}
-            {shareLink && <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><TextField size="small" fullWidth label="Shareable URL" value={shareLink} inputProps={{ readOnly: true }} onFocus={e => e.target.select()} /><Button size="small" onClick={() => { void copyShareLink(); }}>{copied ? "Copied" : "Copy"}</Button></Box>}
+            {shareLink && <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><TextField size="small" fullWidth label="Shareable URL" title={help("Copy this URL to share calculator settings without personal favourites.")} value={shareLink} inputProps={{ readOnly: true }} onFocus={e => e.target.select()} /><Button size="small" title={help("Copy the generated share URL to your clipboard.")} onClick={() => { void copyShareLink(); }}>{copied ? "Copied" : "Copy"}</Button></Box>}
           </Box>}
         </DialogContent>}
         <DialogActions sx={{ px: { xs: 1.5, sm: 3 }, py: 1.5, justifyContent: "space-between" }}>
           <Typography variant="caption" color="text.secondary">{visibleCount} of {allIds.length} optional columns visible · {allIds.filter(id => layout.frozen.includes(id) && !hidden.has(id)).length} frozen</Typography>
-          <Button variant="contained" onClick={() => setOpen(false)}>Done</Button>
+          <Button variant="contained" title={help("Close the dialog; changes are already saved.")} onClick={() => setOpen(false)}>Done</Button>
         </DialogActions>
       </Dialog>
     </>

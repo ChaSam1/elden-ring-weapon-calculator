@@ -1,3 +1,4 @@
+import { useHelpTitle } from "./controlHelp.ts";
 import { Autocomplete, Box, TextField } from "@mui/material";
 import { memo, useCallback } from "react";
 import type { Weapon } from "../calculator/weapon.ts";
@@ -37,6 +38,7 @@ export const makeWeaponOptionsFromWeapon = (weapons: Weapon[]): WeaponOption[] =
  * An Autocomplete to allow for manually specifying weapons
  */
 function WeaponPicker({ onSelectedWeaponsChanged, weaponOptions, selectedWeapons }: Props) {
+  const help = useHelpTitle();
   const handleOnChange = useCallback(
     (event: React.SyntheticEvent<Element, Event>, newSelection: WeaponOption[]) => {
       onSelectedWeaponsChanged(newSelection);
@@ -52,7 +54,7 @@ function WeaponPicker({ onSelectedWeaponsChanged, weaponOptions, selectedWeapons
         isOptionEqualToValue={(option, selected) => option.value === selected.value}
         value={selectedWeapons}
         onChange={handleOnChange}
-        renderInput={(params) => <TextField {...params} label="Weapons" />}
+        renderInput={(params) => <TextField {...params} label="Weapons" title={help("Search for specific weapons by name. Selecting weapons overrides the weapon type and Effective only filters; applicable affinity and DLC filters still apply.")} />}
         groupBy={(weapon) => weapon.type}
         size="small"
       />

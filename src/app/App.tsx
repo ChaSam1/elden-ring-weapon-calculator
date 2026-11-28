@@ -1,3 +1,4 @@
+import { ControlHelpContext } from "./controlHelp.ts";
 import { normalizeNumericFilters, normalizePins, readSetting, readJSON, writeSetting } from "./settingsValidation.ts";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -165,6 +166,8 @@ export default function App() {
 
   const regulationVersion = regulationVersions[regulationVersionName];
 
+  const [showControlHelp, setShowControlHelp] = useState(() => readStored<boolean>("err-control-help-v1", false) === true);
+  useEffect(() => saveStored("err-control-help-v1", showControlHelp), [showControlHelp]);
   const [backgroundCalculations, setBackgroundCalculations] = useState(() => readStored<boolean>("err-background-calculations-v1", false) === true);
   useEffect(() => saveStored("err-background-calculations-v1", backgroundCalculations), [backgroundCalculations]);
   const [numericFilters,setNumericFilters]=useState<NumericFilters>(()=>normalizeNumericFilters(readJSON("err-numeric-filters-v1")));
@@ -322,6 +325,7 @@ export default function App() {
   );
 
   return (
+    <ControlHelpContext.Provider value={showControlHelp}>
     <ThemeProvider theme={theme}>
       <CssBaseline />
 
@@ -380,6 +384,7 @@ export default function App() {
               edge="start"
               role="checkbox"
               aria-label="Close Menu"
+              title={showControlHelp ? "Close the filter sidebar." : undefined}
               sx={{ mr: 1 }}
               onClick={() => onMenuOpenChanged(false)}
             >
@@ -396,6 +401,8 @@ export default function App() {
 
         <Box display="grid" sx={{ gap: 2 }}>
           <WeaponListSettings
+            showControlHelp={showControlHelp}
+            onShowControlHelpChanged={setShowControlHelp}
             backgroundCalculations={backgroundCalculations}
             onBackgroundCalculationsChanged={setBackgroundCalculations}
             showScalingEfficiency={showScalingEfficiency}
@@ -431,5 +438,6 @@ export default function App() {
         </Box>
       </Box>
     </ThemeProvider>
+    </ControlHelpContext.Provider>
   );
 }

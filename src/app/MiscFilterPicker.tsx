@@ -1,3 +1,4 @@
+import { useHelpTitle, controlDescriptions } from "./controlHelp.ts";
 import { memo } from "react";
 import { Checkbox, FormControlLabel } from "@mui/material";
 
@@ -19,11 +20,13 @@ function MiscFilterPicker({
   onEffectiveOnlyChanged,
   onIncludeDLCChanged,
 }: Props) {
+  const help = useHelpTitle();
   return (
     <div>
       {showIncludeDLC && (
         <FormControlLabel
           label="Include DLC weapons"
+          title={help(controlDescriptions["Include DLC weapons"]) }
           sx={{ display: "block", mr: 0, my: "-4px" }}
           control={
             <Checkbox
@@ -37,6 +40,7 @@ function MiscFilterPicker({
       )}
       <FormControlLabel
         label="Effective only"
+          title={help(controlDescriptions["Effective only"]) }
         sx={{ display: "block", mr: 0, my: "-4px" }}
         control={
           <Checkbox

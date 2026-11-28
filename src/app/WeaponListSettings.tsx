@@ -1,3 +1,4 @@
+import { useHelpTitle, controlDescriptions, attributeDescriptions } from "./controlHelp.ts";
 import { minimumAttributes } from "../calculator/attributes.ts";
 import { memo } from "react";
 import {
@@ -27,9 +28,11 @@ const AttributeInput = memo(function AttributeInput({
   value,
   onAttributeChanged,
 }: AttributeInputProps) {
+  const help = useHelpTitle();
   return (
     <NumberTextField
       key={attribute}
+      title={help(attributeDescriptions[attribute])}
       label={getAttributeLabel(attribute)}
       size="small"
       variant="outlined"
@@ -55,8 +58,9 @@ const WeaponLevelInput = memo(function WeaponLevelInput({
   maxUpgradeLevel = maxRegularUpgradeLevel,
   onUpgradeLevelChanged,
 }: WeaponLevelInputProps) {
+  const help = useHelpTitle();
   return (
-    <FormControl fullWidth>
+    <FormControl fullWidth title={help("Choose the upgrade level for normal (+25) and special (+10) weapons. Base damage and scaling change with upgrades.")}>
       <InputLabel id="upgradeLevelLabel">Weapon Level</InputLabel>
       <Select
         labelId="upgradeLevelLabel"
@@ -87,9 +91,11 @@ interface BooleanInputProps {
  * Form control for one of the weapon list checkboxes (two handing, show split damage)
  */
 const BooleanInput = memo(function BooleanInput({ label, checked, onChange }: BooleanInputProps) {
+  const help = useHelpTitle();
   return (
     <FormControlLabel
       label={label}
+      title={help(controlDescriptions[label])}
       sx={{ mr: 0 }}
       control={
         <Checkbox
@@ -104,6 +110,8 @@ const BooleanInput = memo(function BooleanInput({ label, checked, onChange }: Bo
 });
 
 interface Props {
+  showControlHelp: boolean;
+  onShowControlHelpChanged(value: boolean): void;
   backgroundCalculations: boolean;
   onBackgroundCalculationsChanged(value: boolean): void;
   showScalingEfficiency: boolean;
@@ -137,6 +145,8 @@ interface Props {
  * Form controls for entering player attributes, basic filters, and display options
  */
 function WeaponListSettings({
+  showControlHelp,
+  onShowControlHelpChanged,
   backgroundCalculations,
   onBackgroundCalculationsChanged,
   showScalingEfficiency,
@@ -257,6 +267,7 @@ function WeaponListSettings({
           checked={backgroundCalculations}
           onChange={onBackgroundCalculationsChanged}
         />
+        <BooleanInput label="Calculator help tooltips" checked={showControlHelp} onChange={onShowControlHelpChanged} />
       </Box>
     </Box>
   );

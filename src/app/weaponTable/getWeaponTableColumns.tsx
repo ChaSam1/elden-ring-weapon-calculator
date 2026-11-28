@@ -261,9 +261,11 @@ const splitSpellScalingColumns: WeaponTableColumnDef[] = allDamageTypes.map((dam
       {damageTypeLabels.get(damageType)}
     </Typography>
   ),
-  render([, { spellScaling, ineffectiveAttackPowerTypes }]) {
+  render([, result]) {
+    const { spellScaling, ineffectiveAttackPowerTypes } = result;
     return (
       <AttackPowerRenderer
+        efficiency={() => result.getSpellScalingEfficiency?.(damageType)}
         value={spellScaling?.[damageType]}
         ineffective={ineffectiveAttackPowerTypes.includes(damageType)}
       />
@@ -279,7 +281,8 @@ const spellScalingColumn: WeaponTableColumnDef = {
       Spell scaling
     </Typography>
   ),
-  render([weapon, { spellScaling, ineffectiveAttackPowerTypes }]) {
+  render([weapon, result]) {
+    const { spellScaling, ineffectiveAttackPowerTypes } = result;
     let attackPowerType: AttackPowerType | undefined;
     if (weapon.sorceryTool) {
       attackPowerType = AttackPowerType.MAGIC;
@@ -289,6 +292,7 @@ const spellScalingColumn: WeaponTableColumnDef = {
 
     return (
       <AttackPowerRenderer
+        efficiency={() => attackPowerType != null ? result.getSpellScalingEfficiency?.(attackPowerType) : undefined}
         value={attackPowerType != null ? spellScaling?.[attackPowerType] : undefined}
         ineffective={
           attackPowerType != null && ineffectiveAttackPowerTypes.includes(attackPowerType)

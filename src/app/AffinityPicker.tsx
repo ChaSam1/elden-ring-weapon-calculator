@@ -1,3 +1,4 @@
+import { useHelpTitle } from "./controlHelp.ts";
 import { Box, Checkbox, FormControlLabel, Typography } from "@mui/material";
 import { memo } from "react";
 import type { AffinityOption } from "./uiUtils.ts";
@@ -12,10 +13,12 @@ interface Props {
  * Set of checkboxes for selecting which weapon affinities to show
  */
 function AffinityPicker({ affinityOptions, selectedAffinityIds, onAffinityIdsChanged }: Props) {
+  const help = useHelpTitle();
   function renderAffinityCheckbox([affinityId, { text, icon }]: [number, AffinityOption]) {
     return (
       <FormControlLabel
         key={affinityId}
+        title={help(`Include ${text} weapons in the affinity filter. With no affinities checked, all affinities are eligible.`)}
         label={
           <Box
             display="inline-grid"
@@ -53,7 +56,7 @@ function AffinityPicker({ affinityOptions, selectedAffinityIds, onAffinityIdsCha
 
   return (
     <Box display="grid" sx={{ gap: 1 }}>
-      <Typography component="h2" variant="h6">
+      <Typography component="h2" variant="h6" title={help("Filter by weapon infusion. If no affinities are checked, all affinities are eligible. Explicit weapon selections have special filtering rules.")}>
         Affinity
       </Typography>
 

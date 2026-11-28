@@ -17,6 +17,7 @@ export const WeaponTableBody = styled("div", { skipSx: true, skipVariantsResolve
       alignItems: "center",
       justifyContent: "center",
     },
+    "& .err-split-damage": { whiteSpace: "nowrap", display: "inline-block" },
     "& .err-table-winner": {
       boxShadow: "inset 0 -2px 0 #78a96e",
       backgroundColor: "rgba(100,170,100,0.10)",

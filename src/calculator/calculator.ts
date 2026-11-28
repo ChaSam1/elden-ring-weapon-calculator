@@ -28,6 +28,7 @@ export interface WeaponAttackResult {
   attributeARContributions?: Partial<Record<AttackPowerType, Partial<Record<Attribute, number>>>>;
   getNextPointARGain?: (attribute: Attribute) => NextPointARGain | undefined;
   getScalingEfficiency?: (type?: AttackPowerType, attribute?: Attribute) => ScalingEfficiencyDisplay | undefined;
+  getSpellScalingEfficiency?: (type: AttackPowerType) => ScalingEfficiencyDisplay | undefined;
   attributeBonusMultipliers?: {
     poise: number;
     critical: number;
@@ -250,6 +251,11 @@ export default function getWeaponAttack({
 export function attachWeaponAnalysis({ weapon, attributes, twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty = 0.4 }: WeaponAttackOptions, result: WeaponAttackResult): WeaponAttackResult {
   const { attackPower, ineffectiveAttributes, ineffectiveAttackPowerTypes } = result;
   let nextPointCache: Map<Attribute, NextPointARGain | undefined> | undefined;
+  let spellEfficiency: ReturnType<typeof makeScalingEfficiency> | undefined;
+  const requirementStrength = (level: number) => adjustAttributesForTwoHanding({
+    weapon, twoHanding, attributes: { ...attributes, str: level },
+  }).str;
+  const effectiveStrength = (level: number) => disableTwoHandingAttackPowerBonus ? level : requirementStrength(level);
   return {
     ...result,
     evaluateWeaponScenario: (changes, level = upgradeLevel, trace = false) => getWeaponAttack({
@@ -290,6 +296,18 @@ export function attachWeaponAnalysis({ weapon, attributes, twoHanding, upgradeLe
       nextPointCache.set(attribute, result);
       return result;
     },
+    ...(weapon.sorceryTool || weapon.incantationTool ? { getSpellScalingEfficiency: (type: AttackPowerType) => {
+      spellEfficiency ??= makeScalingEfficiency({
+        weapon, attributes, upgradeLevel, ineffectiveAttackPowerTypes,
+        requirementStrength, effectiveStrength, metric: "spell",
+        evaluate: candidate => getWeaponAttack({
+          weapon, attributes: candidate, twoHanding, upgradeLevel,
+          disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty,
+          skipScalingEfficiency: true,
+        }).spellScaling,
+      });
+      return spellEfficiency(type);
+    } } : {}),
     getScalingEfficiency: makeScalingEfficiency({
       weapon, attributes, upgradeLevel, ineffectiveAttackPowerTypes,
       requirementStrength: level => adjustAttributesForTwoHanding({

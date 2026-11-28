@@ -1,3 +1,4 @@
+import { useHelpTitle } from "../controlHelp.ts";
 import { measureWork } from "../performanceMetrics.ts";
 import { useMemo, useState } from "react";
 import { Box, Typography, TextField, MenuItem } from "@mui/material";
@@ -26,6 +27,7 @@ function Graph({points, current, label, markers=[]}:{points:{level:number;ar:num
   </svg></Box>;
 }
 export function WeaponAnalysis({row}:{row:WeaponTableRowData}) {
+  const help = useHelpTitle();
   const [w,r]=row;
   const [attribute,setAttribute]=useState<Attribute>("str"); const [mode,setMode]=useState("ar"); const [damageType,setDamageType]=useState("total");
   const min=minimumAttributes[attribute];
@@ -43,15 +45,15 @@ export function WeaponAnalysis({row}:{row:WeaponTableRowData}) {
   return <Box sx={{display:"grid",gap:2}}>
     <Typography variant="h6">{w.name} +{r.upgradeLevel}</Typography>
     <Box sx={{display:"flex",flexWrap:"wrap",gap:1}}>
-      <TextField select size="small" label="Graph" value={mode} onChange={e=>setMode(e.target.value)} sx={{minWidth:170}}>{[["ar","Total AR"],["marginal","Next-point AR"],["upgrade","Upgrade progression"]].map(([v,l])=><MenuItem key={v} value={v}>{l}</MenuItem>)}</TextField>
-      {mode!=="upgrade"&&<TextField select size="small" label="Attribute" value={attribute} onChange={e=>setAttribute(e.target.value as Attribute)}>{insightAttributes.map(a=><MenuItem key={a} value={a}>{a.toUpperCase()}</MenuItem>)}</TextField>}
+      <TextField select size="small" label="Graph" title={help("Choose total AR, marginal next-point AR or upgrade progression.")} value={mode} onChange={e=>setMode(e.target.value)} sx={{minWidth:170}}>{[["ar","Total AR"],["marginal","Next-point AR"],["upgrade","Upgrade progression"]].map(([v,l])=><MenuItem key={v} value={v}>{l}</MenuItem>)}</TextField>
+      {mode!=="upgrade"&&<TextField select size="small" label="Attribute" title={help("Vary this attribute while keeping other attributes fixed.")} value={attribute} onChange={e=>setAttribute(e.target.value as Attribute)}>{insightAttributes.map(a=><MenuItem key={a} value={a}>{a.toUpperCase()}</MenuItem>)}</TextField>}
     </Box>
     <Graph points={points} current={level} label={mode==="upgrade"?"Weapon upgrade":attribute.toUpperCase()} markers={markers}/>
     <Typography variant="caption">Gold: {mode==="marginal"?"unrounded AR from the next point":"total unrounded AR"}. Grey dashed: {mode==="marginal"?"zero":"base AR"}. Other attributes and hand setting are unchanged. Unmet requirements can produce jumps. Hover cap lines for labels.</Typography>
     {caps&&<Typography component="pre" variant="caption" sx={{whiteSpace:"pre-wrap",fontFamily:"inherit",m:0}}>{caps.title}</Typography>}
     <Box sx={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:1}}>{[["Current AR",totalAR(r)],["AR at all stats 99",insightMetric(row,"maxWeaponAR")],["AR remaining",insightMetric(row,"remainingWeaponAR")]].map(([label,n])=><Box key={String(label)}><Typography variant="caption">{label}</Typography><Typography variant="h6">{fmt(Number(n))}</Typography></Box>)}</Box>
     <Typography variant="subtitle1">Attribute damage contributions</Typography>
-    <TextField select size="small" label="Damage type" value={damageType} onChange={e=>setDamageType(e.target.value)}><MenuItem value="total">All damage types</MenuItem>{allDamageTypes.map(t=><MenuItem key={t} value={String(t)}>{damageTypeLabels.get(t)??String(t)}</MenuItem>)}</TextField>
+    <TextField select size="small" label="Damage type" title={help("Choose which damage type to use in the attribute contribution breakdown.")} value={damageType} onChange={e=>setDamageType(e.target.value)}><MenuItem value="total">All damage types</MenuItem>{allDamageTypes.map(t=><MenuItem key={t} value={String(t)}>{damageTypeLabels.get(t)??String(t)}</MenuItem>)}</TextField>
     {traced?.attributeARContributions?<Box sx={{display:"grid",gap:.5}}>{insightAttributes.map((a,i)=><Box key={a} sx={{display:"grid",gridTemplateColumns:"45px 1fr 75px",gap:1,alignItems:"center"}}><Typography variant="body2">{a.toUpperCase()}</Typography><Box sx={{height:7,bgcolor:"action.hover"}}><Box sx={{height:7,width:`${100*Math.abs(contribution[i])/Math.max(1,...contribution.map(Math.abs))}%`,bgcolor:contribution[i]<0?"error.main":"primary.main"}}/></Box><Typography variant="body2" align="right">{fmt(contribution[i])}</Typography></Box>)}<Typography variant="body2">Requirement penalty / other scaling adjustment: {fmt(residual)}</Typography><Typography variant="body2">Total scaling AR: {fmt(scaling)}</Typography></Box>:<Typography>Breakdown unavailable.</Typography>}
     <Typography variant="subtitle1">Efficiency metrics</Typography>
     {metricDefinitions.map(([key,,label])=><Box key={key} sx={{display:"flex",justifyContent:"space-between",gap:2}}><Typography variant="body2">{label}</Typography><Typography variant="body2">{fmt(insightMetric(row,key))}</Typography></Box>)}

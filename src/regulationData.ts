@@ -1,3 +1,4 @@
+import { resolveWeaponWikiUrl } from "./weaponWikiLinks.ts";
 import type { RegulationVersion } from "./app/regulationVersions.tsx";
 import {
   allDamageTypes,
@@ -290,10 +291,7 @@ export function decodeRegulationData({
 
       return {
         ...weapon,
-        url:
-          weapon.url === undefined
-            ? `https://eldenring.wiki.gg/wiki/${weapon.weaponName.replaceAll(" ", "_")}`
-            : weapon.url,
+        url: resolveWeaponWikiUrl(weapon),
         attack,
         attributeScaling,
         guardCutRate,

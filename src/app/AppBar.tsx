@@ -1,3 +1,4 @@
+import { useHelpTitle } from "./controlHelp.ts";
 import { IconButton, Toolbar, Typography } from "@mui/material";
 import GitHubIcon from "@mui/icons-material/GitHub";
 import MenuIcon from "@mui/icons-material/MenuRounded";
@@ -12,6 +13,7 @@ interface Props {
  * The main toolbar that has the app name, dark mode toggle, and a link to the GitHub repository
  */
 function AppBar({ menuOpen, onMenuOpenChanged }: Props) {
+  const help = useHelpTitle();
   return (
     <Toolbar>
       <IconButton
@@ -20,6 +22,7 @@ function AppBar({ menuOpen, onMenuOpenChanged }: Props) {
         edge="start"
         role="checkbox"
         aria-label="Show Menu"
+        title={help("Show or hide the weapon and affinity filter sidebar.")}
         aria-checked={menuOpen}
         sx={{ mr: 1 }}
         onClick={() => onMenuOpenChanged(!menuOpen)}
@@ -36,6 +39,7 @@ function AppBar({ menuOpen, onMenuOpenChanged }: Props) {
         color="inherit"
         edge="end"
         aria-label="GitHub Repository"
+        title={help("Open the source repository, documentation and changelog on GitHub.")}
         href="https://github.com/ChaSam1/elden-ring-weapon-calculator"
         target="_blank"
         rel="noopener noreferrer"

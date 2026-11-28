@@ -145,9 +145,11 @@ export const AttributeRequirementRenderer = memo(function AttributeRequirementRe
 export const AttackPowerRenderer = memo(function AttackPowerRenderer({
   value,
   ineffective,
+  efficiency,
 }: {
   value?: number;
   ineffective: boolean;
+  efficiency?: EfficiencyGetter;
 }) {
   if (value == null) {
     return blankIcon;
@@ -164,7 +166,7 @@ export const AttackPowerRenderer = memo(function AttackPowerRenderer({
     );
   }
 
-  return <>{round(value)}</>;
+  return efficiency ? <EfficiencyText efficiency={efficiency}>{round(value)}</EfficiencyText> : <>{round(value)}</>;
 });
 
 /**
@@ -191,12 +193,12 @@ export const AttackPowerWithBaseRenderer = memo(function AttackPowerWithBaseRend
         component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}. Unable to wield this weapon effectively with present stats`}
       >
-        {round(valueBase)} - {-round(value-valueBase)}
+        <span className="err-split-damage">{round(valueBase)} - {-round(value-valueBase)}</span>
       </Typography>
     );
   }
 
-  return <>{round(valueBase)} + <EfficiencyText efficiency={efficiency}>{round(value-valueBase)}</EfficiencyText></>;
+  return <span className="err-split-damage">{round(valueBase)} + <EfficiencyText efficiency={efficiency}>{round(value-valueBase)}</EfficiencyText></span>;
 });
 
 /**
@@ -263,12 +265,12 @@ export const ScalingPercentWithBaseRenderer = memo(function ScalingPercentWithBa
         component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}%. Unable to wield this weapon effectively with present stats`}
       >
-        {round(valueBase)} - {-round(value*10)/10}%
+        <span className="err-split-damage">{round(valueBase)} - {-round(value*10)/10}%</span>
       </Typography>
     );
   }
 
-  return <>{round(valueBase)} + <EfficiencyText efficiency={efficiency}>{round(value*10)/10}%</EfficiencyText></>;
+  return <span className="err-split-damage">{round(valueBase)} + <EfficiencyText efficiency={efficiency}>{round(value*10)/10}%</EfficiencyText></span>;
 });
 
 /**

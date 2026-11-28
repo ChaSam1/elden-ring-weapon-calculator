@@ -44,6 +44,20 @@ by the Reforged mod itself.
 - Updated the application title, metadata, repository link and footer for
   the Reforged fork while retaining credit to the original project.
 
+- Corrected Reforged weapon wiki links using base weapon names rather than
+  relying solely on hardcoded regulation IDs. Known new armaments now link
+  to the Reforged wiki, with its weapon index used when no individual
+  article is confirmed. Fated variants of vanilla weapons link to the
+  Fated Whetblade guide. Retained vanilla links and corrected outdated
+  URL paths and aliases. Applied during decoding, without data regeneration.
+
+- Reviewed additional wiki link candidates from the v2.3.10.1 database.
+  Corrected renamed vanilla weapon article titles, retained official
+  Tarnished Edition links, and routed merged Radahn weapons to Reforged
+  changes documentation. New or unresolved mod weapon names without
+  confirmed articles use a Reforged wiki search instead of an invented
+  vanilla article. Search results depend on community wiki coverage.
+
 ========================================================================
 2. CALCULATION ACCURACY AND REFORGED MECHANICS
 ========================================================================
@@ -102,6 +116,10 @@ Two-handing conventions (preserved)
 ========================================================================
 3. SCALING EFFICIENCY AND ATTRIBUTE INVESTMENT
 ========================================================================
+
+- Extended scaling efficiency colours and cap tooltips to spell scaling,
+  using actual sorcery/incantation scaling gains rather than melee AR.
+  Supports combined and split spell scaling columns and existing toggles.
 
 - Added optional colour-coded scaling efficiency indicators to damage
   scaling contributions and individual attribute scaling values.
@@ -385,6 +403,15 @@ without an independently verified in-game discrepancy.
 The recorded audit predates final confirmation of historical database
 archiving and public deployment. These notes describe the implemented
 local fork, not a claim that every change is already live on GitHub Pages.
+
+
+Calculator help tooltips and split damage layout
+  - Keep base and scaling damage side by side in a single non-wrapping
+    cell, including percentage and unmet-requirement displays.
+  - Add optional, locally saved Calculator help tooltips for main controls,
+    table headings, column customization and Weapon Tools. Independent
+    of numerical scaling efficiency tooltips.
+  - No changes to calculation formulas or regulation data.
 
 ========================================================================
 END OF CUMULATIVE CHANGELOG

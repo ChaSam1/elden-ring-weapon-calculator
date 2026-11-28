@@ -1,3 +1,4 @@
+import { useHelpTitle } from "../controlHelp.ts";
 import { Component, lazy, memo, Suspense, useCallback, useState, type ReactNode } from "react";
 import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import type { InsightsToolsProps } from "./WeaponInsights.tsx";
@@ -20,11 +21,12 @@ class ToolsBoundary extends Component<{ children: ReactNode; open: boolean; onCl
 }
 
 export const InsightsTools = memo(function InsightsTools(props: InsightsToolsProps) {
+  const help = useHelpTitle();
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return <>
-    <Button size="small" variant="outlined" onClick={() => { setHasOpened(true); setOpen(true); }}>
+    <Button title={help("Open weapon AR graphs, attribute contributions, pinned comparisons, numeric filters and CSV export.")} size="small" variant="outlined" onClick={() => { setHasOpened(true); setOpen(true); }}>
       Weapon Tools{props.pinnedRows.length ? ` (${props.pinnedRows.length} pinned)` : ""}
     </Button>
     {hasOpened && <ToolsBoundary open={open} onClose={close}>

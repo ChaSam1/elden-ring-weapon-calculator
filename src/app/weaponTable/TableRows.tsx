@@ -1,4 +1,5 @@
-import { memo } from "react";
+import { useHelpTitle, columnHelp } from "../controlHelp.ts";
+import { memo, isValidElement, cloneElement } from "react";
 import { Box } from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowDropUpIcon from "@mui/icons-material/ArrowDropUp";
@@ -23,6 +24,7 @@ export const ColumnHeaderRow = memo(function ColumnHeaderRow({
   onSortByChanged(sortBy: SortBy): void;
   onReverseChanged(reverse: boolean): void;
 }) {
+  const help = useHelpTitle();
   const onColumnClicked = (column: WeaponTableColumnDef) => {
     if (column.sortBy) {
       if (column.sortBy === sortBy) {
@@ -41,6 +43,7 @@ export const ColumnHeaderRow = memo(function ColumnHeaderRow({
           {columns.map((column) => (
             <Box
               key={column.key}
+              title={help(columnHelp(key, column.key) + (column.sortBy ? " Click to sort; click again to reverse." : ""))}
               display="grid"
               sx={[
                 {
@@ -78,7 +81,9 @@ export const ColumnHeaderRow = memo(function ColumnHeaderRow({
                   : undefined
               }
             >
-              {column.header}
+              {isValidElement<{ title?: string; alt?: string }>(column.header) && column.header.props.title && help(columnHelp(key, column.key))
+                ? cloneElement(column.header, { title: `${column.header.props.title} — ${columnHelp(key, column.key)}${column.sortBy ? " Click to sort; click again to reverse." : ""}` })
+                : column.header}
               {column.sortBy === sortBy &&
                 (reverse ? (
                   <ArrowDropUpIcon sx={{ justifySelf: "center" }} fontSize="small" />

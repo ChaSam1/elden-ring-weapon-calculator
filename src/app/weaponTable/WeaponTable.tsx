@@ -1,3 +1,4 @@
+import { useHelpTitle, groupHelp } from "../controlHelp.ts";
 import { writeSetting } from "../settingsValidation.ts";
 import { VirtualWeaponRows } from "./VirtualWeaponRows.tsx";
 import { ColumnHeaderRow, DataRow } from "./TableRows.tsx";
@@ -125,6 +126,7 @@ function WeaponTable({
   onSortByChanged,
   onReverseChanged,
 }: Props) {
+  const help = useHelpTitle();
   const allColumnGroups = useMemo(
     () =>
       getWeaponTableColumns({
@@ -219,7 +221,7 @@ function WeaponTable({
         />
         <InsightsTools rows={displayedRows} allFilteredRows={allFilteredRows} pinnedRows={pinnedRows} pinnedKeys={pinnedKeys} onPin={onPin} filters={filters} onFilters={onFilters}/>
         {virtualActive && <Typography variant="caption" color="text.secondary">Virtual table · {rowCount.toLocaleString()} rows</Typography>}
-        {Object.values(filters).some(v=>v!==undefined)&&<Button size="small" onClick={()=>onFilters({})}>Clear numeric filters</Button>}
+        {Object.values(filters).some(v=>v!==undefined)&&<Button title={help("Remove all numeric limits while retaining other filters.")} size="small" onClick={()=>onFilters({})}>Clear numeric filters</Button>}
         {showScalingEfficiency && <Typography variant="caption" component="div" sx={{ ml: { xs: 0, sm: "auto" } }}>
           Scaling: <Box component="span" sx={{ color: "success.main" }}>Efficient</Box> ·
           <Box component="span" sx={{ color: theme => theme.palette.mode === "dark" ? "#ffd54f" : "#846000" }}> Diminishing</Box> ·
@@ -242,7 +244,7 @@ function WeaponTable({
                 sx={[sx ?? {}, { alignItems: "center", justifyContent: "center" }]}
               >
                 {header && (
-                  <Typography component="span" variant="subtitle2" role="columnheader">
+                  <Typography component="span" variant="subtitle2" role="columnheader" title={help(groupHelp[key])}>
                     {header}
                   </Typography>
                 )}

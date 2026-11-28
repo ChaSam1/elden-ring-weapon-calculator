@@ -110,10 +110,13 @@ interface Options {
   requirementStrength: (level: number) => number;
   effectiveStrength: (level: number) => number;
   evaluate: (attributes: Attributes) => Partial<Record<AttackPowerType, number>>;
+  metric?: "ar" | "spell";
 }
 export function makeScalingEfficiency(options: Options) {
   const { weapon, attributes, upgradeLevel, ineffectiveAttackPowerTypes,
-    requirementStrength, effectiveStrength, evaluate } = options;
+    requirementStrength, effectiveStrength, evaluate, metric = "ar" } = options;
+  const spell = metric === "spell";
+  const unit = spell ? "spell scaling" : "AR";
   const profiles = new Map<string, Profile | undefined>();
   const displays = new Map<string, ScalingEfficiencyDisplay | undefined>();
   const exact = new Map<string, Partial<Record<AttackPowerType, number>>>();
@@ -131,7 +134,8 @@ export function makeScalingEfficiency(options: Options) {
     if (profiles.has(key)) return profiles.get(key);
     profiles.set(key, undefined);
     if (ineffectiveAttackPowerTypes.includes(type)) return;
-    const base = weapon.attack[upgradeLevel][type] ?? 0;
+    // Spell scaling is 100 times the multiplier, even when melee base AR is zero.
+    const base = spell ? 100 : weapon.attack[upgradeLevel][type] ?? 0;
     const rule = weapon.attackElementCorrect[type]?.[attribute];
     const scaling = weapon.attributeScaling[upgradeLevel][attribute] ?? 0;
     const initial = weapon.attributeScaling[0][attribute] ?? 0;
@@ -159,7 +163,7 @@ export function makeScalingEfficiency(options: Options) {
     if (!Number.isFinite(values[currentLevel])) return;
     const actual = getExact(attribute, currentLevel)[type];
     if (actual === undefined || !Number.isFinite(actual)) return;
-    const offset = actual - base - values[currentLevel];
+    const offset = actual - (spell ? 0 : base) - values[currentLevel];
     const displayed: number[] = [];
     for (let s = min; s <= MAX; s++) {
       displayed[s] = displayedAR(values[s] + offset);
@@ -187,8 +191,8 @@ export function makeScalingEfficiency(options: Options) {
     const stageLabel = a.stage === "capped" && attributes[attribute] < a.hard
       ? "Practically hard capped" : labels[a.stage];
     return attribute.toUpperCase() + ' ' + attributes[attribute] + ': ' + stageLabel +
-      '\nNext point: ' + sign(a.next) + ' AR (' + (a.displayedNext >= 0 ? '+' : '') + a.displayedNext + ' displayed)' +
-      '\nRemaining potential: ' + a.remaining.toFixed(2) + ' AR (' + a.displayedRemaining + ' displayed)' +
+      '\nNext point: ' + sign(a.next) + ' ' + unit + ' (' + (a.displayedNext >= 0 ? '+' : '') + a.displayedNext + ' displayed)' +
+      '\nRemaining potential: ' + a.remaining.toFixed(2) + ' ' + unit + ' (' + a.displayedRemaining + ' displayed)' +
       '\nEstimated soft caps: ' + (a.soft.join(', ') || 'none') +
       '\nSevere diminishing returns: ' + (a.severe.join(', ') || 'none') +
       '\nPractical hard cap: ' + a.practical + (a.practical === a.hard ? ' (no earlier practical cap)' : '') +
@@ -199,6 +203,7 @@ export function makeScalingEfficiency(options: Options) {
     const key = String(type) + ':' + String(attribute);
     if (displays.has(key)) return displays.get(key);
     displays.set(key, undefined);
+    if (spell && (type === undefined || !(weapon.sorceryTool || weapon.incantationTool))) return;
     if (type !== undefined && (!allDamageTypes.includes(type) || ineffectiveAttackPowerTypes.includes(type))) return;
     if (type === undefined && ineffectiveAttackPowerTypes.some(t => allDamageTypes.includes(t))) return;
     const analyses: { attribute: Attribute; analysis: Analysis }[] = [];
@@ -218,11 +223,11 @@ export function makeScalingEfficiency(options: Options) {
     const result = {
       stage: best.analysis.stage,
       get title() {
-        return cachedTitle ??= (attribute ? 'Total weapon AR' : 'This damage type' +
+        return cachedTitle ??= (attribute && !spell ? 'Total weapon AR' : (spell ? 'This spell scaling type' : 'This damage type') +
         (analyses.length > 1 ? ' — colour follows best uncapped stat (if any): ' + best.attribute.toUpperCase() : '')) +
         '\n\n' + analyses.map(a => describe(a.attribute, a.analysis)).join('\n\n') +
-        '\n\nSoft caps: sustained 5-point unrounded AR gains (75% / 40% of prior peak).' +
-        '\nPractical hard cap: no later full 5-point window averages at least 1 marginal AR per point (before rounding; displayed gains shown separately).';
+        '\n\nSoft caps: sustained 5-point unrounded ' + unit + ' gains (75% / 40% of prior peak).' +
+        '\nPractical hard cap: no later full 5-point window averages at least 1 marginal ' + unit + ' per point (before rounding; displayed gains shown separately).';
       },
     };
     displays.set(key, result);

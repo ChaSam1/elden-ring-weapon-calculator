@@ -68,6 +68,48 @@ assert.equal(profile.length, 92);
 assert.equal(profile, insights.getARProfile(rows[10][1], 'str', 8));
 console.log('PASS: 150 decoded weapons, 150 core/hydrated results, 75 attribute pairs (marginal gains and caps), baseline, sorting, filters and graph cache.');
 
+// Spell efficiency must use the spell multiplier, not melee base AR.
+const magic = calc.AttackPowerType.MAGIC, holy = calc.AttackPowerType.HOLY;
+const curve = Array.from({length: 150}, (_, i) => Math.min(i, 40) * .02 + Math.max(0, Math.min(i, 60) - 40) * .008);
+const caster = {
+  ...weapons[1], sorceryTool: true, incantationTool: true, paired: false,
+  requirements: {int: 10, fai: 10}, attack: [{0: 25}],
+  attributeScaling: [{int: 1, fai: 1}], attackElementInfluence: undefined,
+  attackElementCorrect: {[magic]: {int: true}, [holy]: {int: true, fai: true}},
+  calcCorrectGraphs: {...weapons[1].calcCorrectGraphs, [magic]: curve, [holy]: curve},
+};
+const spellOptions = {weapon: caster, attributes: {str: 20, dex: 20, int: 20, fai: 20, arc: 20}, upgradeLevel: 0, disableTwoHandingAttackPowerBonus: true};
+const spellAt = (changes, weapon = caster) => calc.default({...spellOptions, weapon, attributes: {...spellOptions.attributes, ...changes}});
+const early = spellAt({});
+assert.equal(early.attackPower[magic], undefined);
+assert.equal(early.getScalingEfficiency(magic), undefined);
+assert.equal(early.getSpellScalingEfficiency(magic).stage, 'efficient');
+assert.equal(early.getSpellScalingEfficiency(magic), early.getSpellScalingEfficiency(magic));
+assert.match(early.getSpellScalingEfficiency(magic).title, /Next point: \+2\.00 spell scaling \(\+2 displayed\)/);
+assert.equal(spellAt({int: 45}).getSpellScalingEfficiency(magic).stage, 'capped');
+assert.equal(spellAt({int: 60, fai: 20}).getSpellScalingEfficiency(holy).stage, 'efficient');
+assert.equal(spellAt({int: 60, fai: 60}).getSpellScalingEfficiency(holy).stage, 'capped');
+assert.equal(spellAt({int: 7}).getSpellScalingEfficiency(magic), undefined);
+assert.equal(early.getSpellScalingEfficiency(calc.AttackPowerType.FIRE), undefined);
+assert.equal(spellAt({}, {...caster, sorceryTool: false, incantationTool: false}).getSpellScalingEfficiency, undefined);
+// Relative soft caps with gains still above the practical minimum.
+const highCurve = Array.from({length: 150}, (_, i) => Math.min(i, 30) * .05 + Math.max(0, Math.min(i, 55) - 30) * .03 + Math.max(0, i - 55) * .015);
+const high = {...caster, calcCorrectGraphs: {...caster.calcCorrectGraphs, [magic]: highCurve}};
+assert.equal(spellAt({int: 35}, high).getSpellScalingEfficiency(magic).stage, 'diminishing');
+assert.equal(spellAt({int: 65}, high).getSpellScalingEfficiency(magic).stage, 'severe');
+assert.equal(spellAt({int: 99}, high).getSpellScalingEfficiency(magic).stage, 'capped');
+// Influenced scaling must agree with the real calculator, including display rounding.
+const special = {...caster, attackElementInfluence: {[magic]: {int: .75}}};
+const specialResult = spellAt({}, special);
+const delta = spellAt({int: 21}, special).spellScaling[magic] - specialResult.spellScaling[magic];
+assert.match(specialResult.getSpellScalingEfficiency(magic).title, new RegExp('Next point: \\+' + delta.toFixed(2).replace('.', '\\.') + ' spell scaling'));
+const core = calc.default({...spellOptions, skipScalingEfficiency: true});
+assert.equal(core.getSpellScalingEfficiency, undefined);
+const hydratedSpell = calc.attachWeaponAnalysis(spellOptions, structuredClone(core));
+assert.deepEqual(plain(hydratedSpell), plain(early));
+assert.deepEqual(hydratedSpell.getSpellScalingEfficiency(magic), early.getSpellScalingEfficiency(magic));
+console.log('PASS: spell scaling cap stages, zero melee base, hybrid scaling, unmet requirements, influence, rounding and core/hydrated equivalence.');
+
 const settings = load('src/app/settingsValidation.ts');
 assert.deepEqual(settings.normalizeAppPatch({attributes:{str:-1,dex:101},sortBy:'invalid',upgradeLevel:100,regulationVersionName:'no'}, ['reforged'], new Set([0])), {attributes:{str:8,dex:99},upgradeLevel:25});
 assert.deepEqual(settings.normalizeNumericFilters({minAR:-1,maxWeight:0,minCrit:120,maxStamina:'10'}), {maxWeight:0,minCrit:120});
@@ -101,3 +143,52 @@ assert(memo.equalWinnerSets(new Set(['weight']),new Set(['weight'])));
 assert(!memo.equalWinnerSets(new Set(['weight']),new Set(['crit'])));
 console.log('PASS: settings, presets, column defaults, visibility, ordering, freezing, virtual row geometry and row memoization.');
 console.log('Regression suite passed. Synthetic tests only; run TypeScript, Vite build and browser checks separately.');
+
+// Wiki routing is independent of weapon calculation and database encoding.
+const { resolveWeaponWikiUrl } = load('src/weaponWikiLinks.ts');
+const wiki = (weaponName, name = weaponName, affinityId = 0, url) => resolveWeaponWikiUrl({weaponName, name, affinityId, url});
+assert.equal(wiki('Gracebound Dagger', 'Heavy Gracebound Dagger', 1), 'https://err.fandom.com/wiki/Gracebound_Dagger');
+assert.equal(wiki('Gracebound Staff', 'Gracebound Staff', -1, 'https://eldenring.wiki.gg/wiki/Gracebound_Staff'), 'https://err.fandom.com/wiki/Gracebound_Staff');
+assert.equal(wiki('Mohgwyn’s Sacred Seal'), 'https://err.fandom.com/wiki/Mohgwyn%27s_Sacred_Seal');
+assert.equal(wiki('Avionette Scimitar'), 'https://err.fandom.com/wiki/Avionette_Scimitars');
+assert.equal(wiki("Ambassador's Cudgel"), 'https://err.fandom.com/wiki/Weapons#New_Armaments');
+assert.equal(wiki('Longsword', 'Fated Longsword', 23), 'https://err.fandom.com/wiki/Fated_Whetblade');
+assert.equal(wiki("Fire Knight's Fated Longsword"), 'https://err.fandom.com/wiki/Fated_Whetblade');
+assert.equal(wiki('Longsword', 'Heavy Longsword', 1), 'https://eldenring.wiki.gg/wiki/Longsword');
+assert.equal(wiki('Brass Dagger'), 'https://eldenring.wiki.gg/wiki/Erdsteel_Dagger');
+assert.equal(wiki('Example', 'Example', 0, 'https://eldenring.wiki.gg/Example'), 'https://eldenring.wiki.gg/wiki/Example');
+assert.equal(wiki('Example', 'Example', 0, 'https://eldenring.wiki.gg/wiki/Special_Article'), 'https://eldenring.wiki.gg/wiki/Special_Article');
+assert.equal(wiki('Gracebound Dagger', 'Gracebound Dagger', 0, null), null);
+const wikiFixture = structuredClone(fixture);
+wikiFixture.weapons[0].weaponName = 'Gracebound Dagger';
+wikiFixture.weapons[0].name = 'Heavy Gracebound Dagger';
+delete wikiFixture.weapons[0].url;
+assert.equal(decodeRegulationData(wikiFixture, {statusAdditionalCalcCorrectGraphId: 1007})[0].url, 'https://err.fandom.com/wiki/Gracebound_Dagger');
+console.log('PASS: Reforged wiki routes, affinity variants, explicit overrides, fallback and decoder integration.');
+
+// Follow-up review of the 29 v2.3.10.1 wiki audit candidates.
+assert.equal(wiki("Backhand Blades", "Heavy Backhand Blades", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Backhand_Blade");
+assert.equal(wiki("Curseblade's Cirques", "Heavy Curseblade's Cirques", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Curseblade%27s_Cirque");
+assert.equal(wiki("Dancing Blades of Ranah", "Heavy Dancing Blades of Ranah", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Dancing_Blade_of_Ranah");
+assert.equal(wiki("Horned Warrior's Swords", "Heavy Horned Warrior's Swords", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Horned_Warrior%27s_Sword");
+assert.equal(wiki("Ornamental Straight Swords", "Heavy Ornamental Straight Swords", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Ornamental_Straight_Sword");
+assert.equal(wiki("Smithscript Cirques", "Heavy Smithscript Cirques", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Smithscript_Cirque");
+assert.equal(wiki("Starscourge Greatswords", "Heavy Starscourge Greatswords", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Starscourge_Greatsword");
+assert.equal(wiki("Poison Perfume Bottle", "Heavy Poison Perfume Bottle", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Deadly_Poison_Perfume_Bottle");
+assert.equal(wiki("Asimi's Brand"), "https://err.fandom.com/wiki/Special:Search?query=Asimi%27s%20Brand");
+assert.equal(wiki("Black Moon Greatsword"), "https://err.fandom.com/wiki/Special:Search?query=Black%20Moon%20Greatsword");
+assert.equal(wiki("Edge of Order"), "https://err.fandom.com/wiki/Special:Search?query=Edge%20of%20Order");
+assert.equal(wiki("Fire Knight's Longsword"), "https://err.fandom.com/wiki/Special:Search?query=Fire%20Knight%27s%20Longsword");
+assert.equal(wiki("Nox Ritual Dagger"), "https://err.fandom.com/wiki/Special:Search?query=Nox%20Ritual%20Dagger");
+assert.equal(wiki("Stoneshield Claws"), "https://err.fandom.com/wiki/Special:Search?query=Stoneshield%20Claws");
+assert.equal(wiki("Golden Order Flail"), "https://eldenring.wiki.gg/wiki/Golden_Order_Flail");
+assert.equal(wiki("Hefty Scimitar"), "https://eldenring.wiki.gg/wiki/Hefty_Scimitar");
+assert.equal(wiki("Idus Sword"), "https://eldenring.wiki.gg/wiki/Idus_Sword");
+assert.equal(wiki("Leontiel's Greatsword"), "https://eldenring.wiki.gg/wiki/Leontiel%27s_Greatsword");
+assert.equal(wiki("Reed Great Katana"), "https://eldenring.wiki.gg/wiki/Reed_Great_Katana");
+assert.equal(wiki("Reverse-Bladed Sword"), "https://eldenring.wiki.gg/wiki/Reverse-Bladed_Sword");
+assert.equal(wiki("Ritual Thrusting Shield"), "https://eldenring.wiki.gg/wiki/Ritual_Thrusting_Shield");
+assert.equal(wiki("Silver Grooved Shield"), "https://eldenring.wiki.gg/wiki/Silver_Grooved_Shield");
+assert.equal(wiki('Greatswords of Radahn'), 'https://err.fandom.com/wiki/Vanilla_Weapons_Changes');
+assert.equal(wiki("Fire Knight's Longsword", "Fire Knight's Fated Longsword", 23), 'https://err.fandom.com/wiki/Fated_Whetblade');
+console.log('PASS: reviewed wiki aliases, Tarnished Edition routes, Reforged search fallbacks and merged Radahn weapons.');
