@@ -58,6 +58,20 @@ by the Reforged mod itself.
   confirmed articles use a Reforged wiki search instead of an invented
   vanilla article. Search results depend on community wiki coverage.
 
+- Replaced Reforged wiki search fallbacks with direct article routing.
+  Added confirmed individual articles for the three Ambassador armaments
+  and Dawnglow Greatbolt. Unconfirmed individual articles remain unlinked
+  rather than opening search results or guessed pages. Known Reforged
+  affinity variants use their base weapon article. Existing Fated Whetblade
+  and merged Radahn guide links remain for other applicable weapons.
+  Wiki coverage is limited by the external community documentation.
+
+- Restored direct Reforged wiki links for Black Moon Greatsword, Asimi's
+  Brand, Edge of Order, Fire Knight's Longsword, Nox Ritual Dagger and
+  Stoneshield Claws using article URLs supplied by the maintainer. These
+  replace the earlier unlinked entries and apply to their affinity variants.
+  No search fallback is used for these six weapon families.
+
 ========================================================================
 2. CALCULATION ACCURACY AND REFORGED MECHANICS
 ========================================================================

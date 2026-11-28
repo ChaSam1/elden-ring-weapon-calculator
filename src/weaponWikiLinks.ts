@@ -3,12 +3,22 @@
 // Source: https://err.fandom.com/wiki/Weapons and linked/indexed articles.
 const reforgedWiki = "https://err.fandom.com/wiki/";
 const vanillaWiki = "https://eldenring.wiki.gg/wiki/";
-const newArmaments = reforgedWiki + "Weapons#New_Armaments";
 const fatedWhetblade = reforgedWiki + "Fated_Whetblade";
 const normalize = (name: string) => name.normalize("NFC").replace(/[’‘]/g, "'").trim().replace(/\s+/g, " ").toLowerCase();
 const page = (base: string, name: string) => base + encodeURIComponent(name.replaceAll(" ", "_")).replace(/'/g, "%27");
 
 const directTitles = [
+  // Six direct article titles supplied by the maintainer.
+  "Black Moon Greatsword",
+  "Asimi's Brand",
+  "Edge of Order",
+  "Fire Knight's Longsword",
+  "Nox Ritual Dagger",
+  "Stoneshield Claws",
+  "Ambassador's Cudgel",
+  "Ambassador's Greatsword",
+  "Ambassador's Towershield",
+  "Dawnglow Greatbolt",
   "Avionette Pig Sticker",
   "Avionette Scimitars",
   "Broken Straight Sword",
@@ -58,12 +68,6 @@ const directTitles = [
   "Twinbird Caduceus",
   "Vulgar Militia Chain Sickle"
 ];
-const indexTitles = [
-  "Ambassador's Cudgel",
-  "Ambassador's Greatsword",
-  "Ambassador's Towershield",
-  "Dawnglow Greatbolt"
-];
 const aliases = {
   "Avionette Scimitar": "Avionette Scimitars"
 };
@@ -79,7 +83,6 @@ const renamedVanilla = {
 };
 const links = new Map<string, string>([
   ...directTitles.map(title => [normalize(title), page(reforgedWiki, title)] as const),
-  ...indexTitles.map(title => [normalize(title), newArmaments] as const),
   ...Object.entries(aliases).map(([name, title]) => [normalize(name), page(reforgedWiki, title)] as const),
 ]);
 const vanillaAliases = new Map(Object.entries(renamedVanilla).map(([name, title]) => [normalize(name), page(vanillaWiki, title)]));
@@ -96,18 +99,7 @@ const reviewedVanillaAliases = new Map(Object.entries({
   "Starscourge Greatswords": "Starscourge Greatsword",
   "Poison Perfume Bottle": "Deadly Poison Perfume Bottle"
 }).map(([name, title]) => [normalize(name), page(vanillaWiki, title)]));
-// New or unresolved Reforged names without confirmed individual articles.
-// Search rather than constructing an unverified article URL. Edge of Order
-// is unresolved: the similarly named Nightreign relic is not a weapon page.
-const reforgedSearchNames = new Map([
-  "Asimi's Brand",
-  "Black Moon Greatsword",
-  "Edge of Order",
-  "Fire Knight's Longsword",
-  "Nox Ritual Dagger",
-  "Stoneshield Claws"
-].map(name => [normalize(name), name]));
-const reforgedSearch = (name: string) => reforgedWiki + "Special:Search?query=" + encodeURIComponent(name).replace(/'/g, "%27");
+// Direct article routing: no Reforged search-result fallback.
 // Official Tarnished Edition armaments have vanilla wiki articles despite
 // being absent from the older v1.16.1 comparison database.
 const tarnishedTitles = new Map([
@@ -125,18 +117,17 @@ export function resolveWeaponWikiUrl(weapon: { weaponName: string; name: string;
   // Respect explicit null entries (intentionally unlinked weapons).
   if (weapon.url === null) return null;
   const name = normalize(weapon.weaponName);
+  const familyName = normalize(weapon.weaponName.replace(/\bfated\b/gi, ""));
   if (name === normalize("Greatswords of Radahn")) return reforgedWiki + "Vanilla_Weapons_Changes";
-  const known = links.get(name);
+  const known = links.get(name) ?? links.get(familyName);
   if (known) return known;
   if (weapon.affinityId === 23 || /\bfated\b/i.test(weapon.name) || /\bfated\b/i.test(weapon.weaponName)) return fatedWhetblade;
-  // Allow the family overview for a new Gracebound/Ambassador item whose
-  // individual page has not been added to this mapping yet.
-  if (/^(gracebound |ambassador's )/.test(name)) return newArmaments;
-  const searchName = reforgedSearchNames.get(name);
-  if (searchName) return reforgedSearch(searchName);
+  // Unmapped new armaments do not get a guessed article or search URL.
+  if (/^(gracebound |ambassador's )/.test(familyName)) return null;
   const reviewed = reviewedVanillaAliases.get(name) ?? tarnishedTitles.get(name);
   if (reviewed) return reviewed;
   if (weapon.url !== undefined) {
+    if (/^https:\/\/err\.fandom\.com\/wiki\/Special:Search(?:[/?#]|$)/i.test(weapon.url)) return null;
     // Older explicit overrides occasionally omitted the /wiki/ path.
     if (/^https:\/\/eldenring\.wiki\.gg\/(?!wiki\/)[^/?#]+$/.test(weapon.url)) {
       return weapon.url.replace("https://eldenring.wiki.gg/", vanillaWiki);

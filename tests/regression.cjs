@@ -151,9 +151,9 @@ assert.equal(wiki('Gracebound Dagger', 'Heavy Gracebound Dagger', 1), 'https://e
 assert.equal(wiki('Gracebound Staff', 'Gracebound Staff', -1, 'https://eldenring.wiki.gg/wiki/Gracebound_Staff'), 'https://err.fandom.com/wiki/Gracebound_Staff');
 assert.equal(wiki('Mohgwyn’s Sacred Seal'), 'https://err.fandom.com/wiki/Mohgwyn%27s_Sacred_Seal');
 assert.equal(wiki('Avionette Scimitar'), 'https://err.fandom.com/wiki/Avionette_Scimitars');
-assert.equal(wiki("Ambassador's Cudgel"), 'https://err.fandom.com/wiki/Weapons#New_Armaments');
+assert.equal(wiki("Ambassador's Cudgel"), "https://err.fandom.com/wiki/Ambassador%27s_Cudgel");
 assert.equal(wiki('Longsword', 'Fated Longsword', 23), 'https://err.fandom.com/wiki/Fated_Whetblade');
-assert.equal(wiki("Fire Knight's Fated Longsword"), 'https://err.fandom.com/wiki/Fated_Whetblade');
+assert.equal(wiki("Fire Knight's Fated Longsword"), "https://err.fandom.com/wiki/Fire_Knight%27s_Longsword");
 assert.equal(wiki('Longsword', 'Heavy Longsword', 1), 'https://eldenring.wiki.gg/wiki/Longsword');
 assert.equal(wiki('Brass Dagger'), 'https://eldenring.wiki.gg/wiki/Erdsteel_Dagger');
 assert.equal(wiki('Example', 'Example', 0, 'https://eldenring.wiki.gg/Example'), 'https://eldenring.wiki.gg/wiki/Example');
@@ -175,12 +175,12 @@ assert.equal(wiki("Ornamental Straight Swords", "Heavy Ornamental Straight Sword
 assert.equal(wiki("Smithscript Cirques", "Heavy Smithscript Cirques", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Smithscript_Cirque");
 assert.equal(wiki("Starscourge Greatswords", "Heavy Starscourge Greatswords", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Starscourge_Greatsword");
 assert.equal(wiki("Poison Perfume Bottle", "Heavy Poison Perfume Bottle", 1, 'https://eldenring.wiki.gg/wiki/Old_Name'), "https://eldenring.wiki.gg/wiki/Deadly_Poison_Perfume_Bottle");
-assert.equal(wiki("Asimi's Brand"), "https://err.fandom.com/wiki/Special:Search?query=Asimi%27s%20Brand");
-assert.equal(wiki("Black Moon Greatsword"), "https://err.fandom.com/wiki/Special:Search?query=Black%20Moon%20Greatsword");
-assert.equal(wiki("Edge of Order"), "https://err.fandom.com/wiki/Special:Search?query=Edge%20of%20Order");
-assert.equal(wiki("Fire Knight's Longsword"), "https://err.fandom.com/wiki/Special:Search?query=Fire%20Knight%27s%20Longsword");
-assert.equal(wiki("Nox Ritual Dagger"), "https://err.fandom.com/wiki/Special:Search?query=Nox%20Ritual%20Dagger");
-assert.equal(wiki("Stoneshield Claws"), "https://err.fandom.com/wiki/Special:Search?query=Stoneshield%20Claws");
+assert.equal(wiki("Asimi's Brand"), "https://err.fandom.com/wiki/Asimi%27s_Brand");
+assert.equal(wiki("Black Moon Greatsword"), "https://err.fandom.com/wiki/Black_Moon_Greatsword");
+assert.equal(wiki("Edge of Order"), "https://err.fandom.com/wiki/Edge_of_Order");
+assert.equal(wiki("Fire Knight's Longsword"), "https://err.fandom.com/wiki/Fire_Knight%27s_Longsword");
+assert.equal(wiki("Nox Ritual Dagger"), "https://err.fandom.com/wiki/Nox_Ritual_Dagger");
+assert.equal(wiki("Stoneshield Claws"), "https://err.fandom.com/wiki/Stoneshield_Claws");
 assert.equal(wiki("Golden Order Flail"), "https://eldenring.wiki.gg/wiki/Golden_Order_Flail");
 assert.equal(wiki("Hefty Scimitar"), "https://eldenring.wiki.gg/wiki/Hefty_Scimitar");
 assert.equal(wiki("Idus Sword"), "https://eldenring.wiki.gg/wiki/Idus_Sword");
@@ -190,5 +190,35 @@ assert.equal(wiki("Reverse-Bladed Sword"), "https://eldenring.wiki.gg/wiki/Rever
 assert.equal(wiki("Ritual Thrusting Shield"), "https://eldenring.wiki.gg/wiki/Ritual_Thrusting_Shield");
 assert.equal(wiki("Silver Grooved Shield"), "https://eldenring.wiki.gg/wiki/Silver_Grooved_Shield");
 assert.equal(wiki('Greatswords of Radahn'), 'https://err.fandom.com/wiki/Vanilla_Weapons_Changes');
-assert.equal(wiki("Fire Knight's Longsword", "Fire Knight's Fated Longsword", 23), 'https://err.fandom.com/wiki/Fated_Whetblade');
-console.log('PASS: reviewed wiki aliases, Tarnished Edition routes, Reforged search fallbacks and merged Radahn weapons.');
+assert.equal(wiki("Fire Knight's Longsword", "Fire Knight's Fated Longsword", 23), "https://err.fandom.com/wiki/Fire_Knight%27s_Longsword");
+console.log('PASS: reviewed wiki aliases, Tarnished Edition routes, six supplied Reforged articles and merged Radahn weapons.');
+
+// Direct article routing and no misleading search redirects.
+assert.equal(wiki("Ambassador's Cudgel"), "https://err.fandom.com/wiki/Ambassador%27s_Cudgel");
+assert.equal(wiki("Ambassador's Greatsword"), "https://err.fandom.com/wiki/Ambassador%27s_Greatsword");
+assert.equal(wiki("Ambassador's Towershield"), "https://err.fandom.com/wiki/Ambassador%27s_Towershield");
+assert.equal(wiki("Dawnglow Greatbolt"), "https://err.fandom.com/wiki/Dawnglow_Greatbolt");
+assert.equal(wiki("Asimi's Brand", "Heavy Asimi's Brand", 1, "https://err.fandom.com/wiki/Asimi%27s_Brand"), "https://err.fandom.com/wiki/Asimi%27s_Brand");
+assert.equal(wiki("Black Moon Greatsword", "Heavy Black Moon Greatsword", 1, "https://err.fandom.com/wiki/Black_Moon_Greatsword"), "https://err.fandom.com/wiki/Black_Moon_Greatsword");
+assert.equal(wiki("Edge of Order", "Heavy Edge of Order", 1, "https://err.fandom.com/wiki/Edge_of_Order"), "https://err.fandom.com/wiki/Edge_of_Order");
+assert.equal(wiki("Fire Knight's Longsword", "Heavy Fire Knight's Longsword", 1, "https://err.fandom.com/wiki/Fire_Knight%27s_Longsword"), "https://err.fandom.com/wiki/Fire_Knight%27s_Longsword");
+assert.equal(wiki("Nox Ritual Dagger", "Heavy Nox Ritual Dagger", 1, "https://err.fandom.com/wiki/Nox_Ritual_Dagger"), "https://err.fandom.com/wiki/Nox_Ritual_Dagger");
+assert.equal(wiki("Stoneshield Claws", "Heavy Stoneshield Claws", 1, "https://err.fandom.com/wiki/Stoneshield_Claws"), "https://err.fandom.com/wiki/Stoneshield_Claws");
+assert.equal(wiki("Ambassador's Fated Greatsword", "Ambassador's Fated Greatsword", 23), "https://err.fandom.com/wiki/Ambassador%27s_Greatsword");
+assert.equal(wiki("Gracebound Unknown Weapon"), null);
+assert.equal(wiki("Example", "Example", 0, "https://err.fandom.com/wiki/Special:Search?query=Example"), null);
+const noArticleFixture = structuredClone(fixture);
+noArticleFixture.weapons[0].weaponName = "Black Moon Greatsword";
+noArticleFixture.weapons[0].name = "Black Moon Greatsword";
+delete noArticleFixture.weapons[0].url;
+assert.equal(decodeRegulationData(noArticleFixture, {statusAdditionalCalcCorrectGraphId: 1007})[0].url, "https://err.fandom.com/wiki/Black_Moon_Greatsword");
+console.log("PASS: direct Reforged article routing, affinity variants, no search redirects, and unmapped article handling.");
+
+// Verify new article links even when old explicit URLs are present.
+assert.equal(wiki("Black Moon Greatsword", "Heavy Black Moon Greatsword", 1, "https://err.fandom.com/wiki/Special:Search?query=old"), "https://err.fandom.com/wiki/Black_Moon_Greatsword");
+assert.equal(wiki("Asimi's Brand", "Heavy Asimi's Brand", 1, "https://err.fandom.com/wiki/Special:Search?query=old"), "https://err.fandom.com/wiki/Asimi%27s_Brand");
+assert.equal(wiki("Edge of Order", "Heavy Edge of Order", 1, "https://err.fandom.com/wiki/Special:Search?query=old"), "https://err.fandom.com/wiki/Edge_of_Order");
+assert.equal(wiki("Fire Knight's Longsword", "Heavy Fire Knight's Longsword", 1, "https://err.fandom.com/wiki/Special:Search?query=old"), "https://err.fandom.com/wiki/Fire_Knight%27s_Longsword");
+assert.equal(wiki("Nox Ritual Dagger", "Heavy Nox Ritual Dagger", 1, "https://err.fandom.com/wiki/Special:Search?query=old"), "https://err.fandom.com/wiki/Nox_Ritual_Dagger");
+assert.equal(wiki("Stoneshield Claws", "Heavy Stoneshield Claws", 1, "https://err.fandom.com/wiki/Special:Search?query=old"), "https://err.fandom.com/wiki/Stoneshield_Claws");
+console.log("PASS: six maintainer-supplied direct wiki articles and affinity routing.");
