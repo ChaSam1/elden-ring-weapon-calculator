@@ -8,11 +8,20 @@ function Footer() {
         ELDEN RING Reforged Weapon Calculator — compare and optimize weapons for Reforged.
       </h1>
       <br />
-      Edited version from the original by Tom Clark (
-      <Link href="https://github.com/ThomasJClark/elden-ring-weapon-calculator" target="_blank" rel="noopener noreferer">
-        https://github.com/ThomasJClark/elden-ring-weapon-calculator
+      Original calculator by{" "}
+      <Link href="https://github.com/ThomasJClark/elden-ring-weapon-calculator" target="_blank" rel="noopener noreferrer">
+        Tom Clark
       </Link>
-      ). ELDEN RING is a trademark of FromSoftware.
+      {" · Upstream fork by "}
+      <Link href="https://github.com/ManDude/elden-ring-weapon-calculator" target="_blank" rel="noopener noreferrer">
+        ManDude
+      </Link>
+      {" · Current fork maintained by "}
+      <Link href="https://github.com/ChaSam1/elden-ring-weapon-calculator" target="_blank" rel="noopener noreferrer">
+        ChaSam1
+      </Link>
+      <br />
+      ELDEN RING is a trademark of FromSoftware.
     </Typography>
   );
 }

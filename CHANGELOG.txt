@@ -1,0 +1,391 @@
+ELDEN RING REFORGED WEAPON CALCULATOR
+CHANGELOG
+========================================================================
+Fork maintained by ChaSam1
+Reforged data version: v2.3.10.1
+Release notes prepared: November 28, 2026
+
+Original calculator creator: Tom Clark
+
+Upstream fork (forked from Tom Clark): ManDude
+https://github.com/ManDude/elden-ring-weapon-calculator
+https://mandude.github.io/elden-ring-weapon-calculator/
+
+Current Reforged fork: ChaSam1 (forked from ManDude)
+https://github.com/ChaSam1/elden-ring-weapon-calculator
+https://chasam1.github.io/elden-ring-weapon-calculator/
+
+The original project is licensed under MIT. Credit for the original
+calculator belongs to Tom Clark, and credit for the upstream fork and its
+contributions belongs to ManDude. The original authorship and license are
+retained. This changelog documents changes made by ChaSam1 relative to
+ManDude's fork, using Reforged v2.3.8.1 as the starting point. It is a
+cumulative feature and maintenance record, not a list of changes made
+by the Reforged mod itself.
+
+========================================================================
+1. REGULATION DATA AND PROJECT SCOPE
+========================================================================
+
+- Updated the Reforged weapon database from v2.3.8.1 to v2.3.10.1.
+- Re-extracted weapon parameters and English item/menu text from the actual
+  active mod's regulation.bin and DLC02 message archives using WitchyBND.
+- Corrected the data source used during extraction, resolving missing weapon
+  entries caused by using the wrong mod directory or message archives.
+- Updated the version notice and database registration to match v2.3.10.1.
+- The current database contains 6,477 weapon entries, including affinity
+  and other weapon variants; this is not a count of unique weapon names.
+- Made the calculator exclusively support ELDEN RING Reforged.
+- Removed selectable Vanilla, The Convergence and Clever's regulations,
+  their registry entries and unused UI mappings.
+- Removed the game version/mod selector and made Reforged the sole default.
+- Retained the Reforged affinity options, enemy-type damage labels and
+  version notice, as well as the existing DLC weapon filtering capability.
+- Updated the application title, metadata, repository link and footer for
+  the Reforged fork while retaining credit to the original project.
+
+========================================================================
+2. CALCULATION ACCURACY AND REFORGED MECHANICS
+========================================================================
+
+Attribute limits
+----------------
+- Updated minimum offensive attributes to Reforged's class minimums:
+  STR 8, DEX 10, INT 7, FAI 6, ARC 6.
+- Kept the maximum supported attribute value at 99.
+
+Elemental guard negation
+-----------------------
+- Fixed an extraction bug that populated fire guard negation using the
+  lightning guard value instead of the fire guard parameter.
+- Fire and lightning guard negation now use their respective data fields.
+
+Damage-type scaling
+-------------------
+- Added support for damage-type-specific attribute influence multipliers
+  in the extraction, database decoding and attack calculation pipeline.
+- Corrected the scaling contribution where an attribute's influence is
+  non-neutral, rather than treating every influence multiplier as 1.0.
+- Verified the Reforged parameter using 0.75 Faith influence on physical
+  attack for Fated Dagger, Fated Omen Cleaver and Fated Warped Axe variants.
+- Preserved the existing calculation path for neutral influences.
+
+Poise damage display
+--------------------
+- Changed displayed base poise damage to truncate rather than round to
+  the nearest integer, consistent with observed in-game weapon values.
+- Example: raw poise 7.35 is displayed as 73 rather than 74.
+- Preserved the underlying fractional value for calculations and analysis.
+
+Attribute-dependent weapon bonuses
+----------------------------------
+- Added automatic extraction of Reforged's attribute-dependent bonuses
+  from SpEffectParam when generating a new weapon database.
+- Strength increases effective poise damage (up to +25% at 99 STR).
+- Dexterity increases effective critical rating (up to +50% at 99 DEX).
+- Dexterity reduces effective stamina cost (up to 10% at 99 DEX).
+- Used the actual level-by-level regulation multipliers instead of hardcoded
+  approximations, and based them on invested attributes.
+- Added independent, sortable effective poise, effective critical rating
+  and effective stamina cost columns without removing the base columns.
+- Effective bonuses do not modify displayed weapon AR.
+
+Two-handing conventions (preserved)
+-----------------------------------
+- Retained Reforged's two-handed Strength requirement adjustment while
+  disabling the Vanilla-style two-handed AR scaling bonus.
+- Attribute-based passive bonuses use invested stats, not the two-handed
+  effective Strength value.
+- The separate 8% in-combat two-handing damage bonus is intentionally not
+  included in this weapon AR calculator.
+
+========================================================================
+3. SCALING EFFICIENCY AND ATTRIBUTE INVESTMENT
+========================================================================
+
+- Added optional colour-coded scaling efficiency indicators to damage
+  scaling contributions and individual attribute scaling values.
+- Added tooltips explaining actual next-point AR gain, estimated soft caps,
+  severe diminishing returns, practical and mathematical hard caps.
+- Evaluated efficiency using unrounded marginal attack rating, rather than
+  relying only on scaling letters or rounded displayed AR.
+- Used a forward five-point average and sustained threshold crossings to
+  reduce noisy or flickering cap colours.
+- Colour thresholds: green for efficient gains; yellow at or below 75% of
+  prior peak efficiency; orange at or below 40%; grey for capped gains.
+- Defined a practical hard cap as the point after which no later full
+  five-point window averages at least 1 unrounded AR per attribute point.
+- Distinguished practical caps from mathematical caps, after which no
+  further unrounded AR gain is available.
+- For hybrid damage, evaluated contributing attributes independently and
+  avoided marking a damage component capped while a relevant attribute
+  still has worthwhile gains.
+- Added separate persistent toggles for damage and attribute scaling colours.
+- Added a scaling colour legend beside the column customization controls.
+- Added five optional, sortable next-point AR columns for STR, DEX, INT,
+  FAI and ARC, with tooltips and handling of the attribute limit.
+- Clarified the distinction between displayed whole-number gains and
+  unrounded analytical gains.
+
+These caps are calculator-derived estimates for the selected weapon and
+current scenario, not universal or official Reforged attribute breakpoints.
+
+========================================================================
+4. WEAPON TOOLS AND ANALYSIS
+========================================================================
+
+Added a dedicated Weapon Tools interface with the following features:
+
+Weapon analysis
+---------------
+- Search and select weapons for individual analysis.
+- Total AR graphs across the selected attribute's available level range.
+- Next-point/marginal AR gain graphs showing diminishing returns.
+- Upgrade progression graphs with other scenario inputs held constant.
+- Current investment markers, base AR reference lines and estimated cap
+  markers where applicable.
+- Current AR, maximum AR at all five offensive stats set to 99, and the
+  remaining AR potential at the current upgrade and hand setting.
+- Attribute-by-attribute AR contribution breakdowns for total damage or
+  individual damage types, including residual requirement/scaling effects.
+- Cached analysis profiles to avoid repeating identical graph calculations.
+
+Comparison and favourites
+-------------------------
+- Pin and unpin weapons or affinity variants for side-by-side comparison.
+- Keep pinned comparisons available when ordinary weapon filters change.
+- Persist favourites locally between sessions.
+- Compare total AR, weight, effective poise, effective critical rating,
+  effective stamina cost, AR/weight, damage types and status buildup.
+- Highlight better values in comparisons, accounting for metrics where
+  smaller values are preferable.
+
+Efficiency and potential metrics
+--------------------------------
+- Added optional, sortable columns for:
+    AR / Weight
+    Effective Poise / Weight
+    AR / Stamina Cost
+    Effective Poise / Stamina Cost
+    Physical Guard Negation / Weight
+    AR at all offensive attributes set to 99
+    Remaining AR potential
+    Scaling saturation percentage
+- Stamina efficiency is a relative index based on the weapon stamina-cost
+  multiplier, not actual damage per stamina point or real attack DPS.
+
+Advanced numeric filtering
+--------------------------
+- Minimum total AR.
+- Maximum weapon weight.
+- Minimum effective poise damage.
+- Minimum effective critical rating.
+- Maximum effective stamina cost percentage.
+- Minimum status buildup, with a selectable status type or any status.
+- Apply numeric filters before sorting and display limits; blank inputs
+  disable their respective filters.
+
+CSV export
+----------
+- Export either currently displayed rows or all matching filtered rows.
+- Include weapon identifiers, upgrade, damage components, statuses, base
+  and effective statistics and next-point attribute gains.
+- Export unrounded numeric values for further spreadsheet analysis.
+- Escape CSV fields and guard string values against spreadsheet formula
+  interpretation.
+
+========================================================================
+5. COLUMN CUSTOMIZATION AND TABLE LAYOUT
+========================================================================
+
+- Added a dynamic column picker with individual column and category-level
+  visibility controls, retaining the mandatory weapon name column.
+- Persist column visibility and display preferences in local browser storage.
+- Replaced the initial column dialog with a searchable three-tab interface:
+    Columns
+    Layout
+    Presets & sharing
+- Added category navigation, visibility counters and a responsive category
+  dropdown for smaller screens.
+- Added consistent visibility, move and freeze controls for each column.
+- Added column reordering within categories and category reordering.
+- Added frozen columns, sticky weapon names and sticky table headers.
+- Added compact table density and corrected requirement-warning text sizing
+  so red requirement values respect the compact layout.
+- Added automatic hiding of empty damage/status columns, without hiding
+  essential weapon statistics.
+- Added best-affinity highlighting within matching weapon families.
+- Added secondary sorting as a tie-breaker, with independent direction.
+- Added built-in quick layouts and custom named layout presets, with
+  save/load/delete and layout reset controls.
+- Added shareable URLs for supported calculator settings.
+- Reorganized and aligned weapon-list settings and moved the Reforged data
+  notice immediately above the table.
+- Added accessible labels and explanatory tooltips to the new controls.
+
+========================================================================
+6. PERFORMANCE AND RESPONSIVENESS
+========================================================================
+
+Attack calculation and sorting
+------------------------------
+- Reuse calculated attack results when changing numeric filters, pinned
+  weapons, sorting or other settings that do not affect attack calculations.
+- Cache repeated scenario evaluations and compute expensive analysis
+  helpers lazily, only when needed.
+- Precompute sort keys rather than recalculating metrics for every sort
+  comparison.
+- Reuse stable row data, callbacks and component properties where possible.
+- Optimize best-affinity highlighting to evaluate displayed weapon families
+  while still considering their matching off-page affinities.
+
+Lazy loading and rendering
+--------------------------
+- Lazy-load the Weapon Tools/analysis interface as a separate bundle.
+- Separate column customization state from unrelated weapon-table work.
+- Memoize table rows and other repeated rendering operations.
+- Replace expensive per-cell styling work with lighter shared CSS for
+  ordinary table cells, scaling colours and row highlights.
+- Remove an obsolete Reforged v2.3.8.1 database preload from the page.
+
+Optional table virtualization
+-----------------------------
+- Added a user-selectable virtual row mode for large result lists.
+- Mount only a measured visible window of rows (plus overscan) rather than
+  all displayed weapon rows at once.
+- Support variable row heights and retain ordinary rendering for small
+  result sets (threshold: 60 rows).
+- Preserve compatible horizontal scrolling, frozen columns and sticky
+  headers in virtual mode.
+- Keep the standard table available as an alternative.
+
+Background workers
+------------------
+- Move regulation decoding into a dedicated Web Worker, with a synchronous
+  fallback and protection against stale responses.
+- Cache decoded regulation data to avoid redundant loading/decoding.
+- Add an optional background attack-calculation worker for large uncached
+  batches (threshold: 120 weapons).
+- Coalesce rapid input changes (40 ms) and process worker work in batches,
+  avoiding unnecessary intermediate recalculations.
+- Cancel or discard obsolete results after newer input changes.
+- Hydrate worker results with the required main-thread analysis helpers.
+- Retain synchronous calculation as the fallback and default mode.
+
+Performance diagnostics
+-----------------------
+- Add opt-in errPerf.start(), errPerf.report() and errPerf.stop() console
+  diagnostics for development profiling.
+- Measure selected computation, filtering, sorting, graph, worker and
+  rendering stages to support repeatable performance comparisons.
+- Avoid claiming a fixed overall speedup without equivalent browser
+  workloads and production measurements.
+
+========================================================================
+7. DATABASE STORAGE AND DISTRIBUTION
+========================================================================
+
+- Added lossless shape-rows-v1 database packing to reduce repeated JSON
+  property names and storage overhead.
+- Select packed output during database generation only when both raw and
+  gzip sizes improve compared with the legacy format.
+- Retain legacy-format decoding for compatibility with future data inputs.
+- Share identical decoded upgrade tables to avoid redundant allocations.
+- Preserve numeric precision and calculation inputs through packing and
+  decoding; no lossy simplification of weapon statistics.
+- The current packed Reforged database is 2,255,261 bytes raw and
+  approximately 169,784 bytes with local gzip compression.
+- Remove retired registered regulation files from the active release.
+- Historical, unregistered database files can be archived outside public/
+  so that they are not unnecessarily included in GitHub Pages deployments.
+
+Packed files require the updated decoder. The new application and packed
+regulation database must be deployed together.
+
+========================================================================
+8. SETTINGS, COMPATIBILITY AND RELIABILITY
+========================================================================
+
+- Validate locally saved settings, presets, numeric filters, column IDs,
+  layout preferences, sort options and shared URL parameters.
+- Normalize invalid, outdated or malformed values to supported defaults.
+- Provide storage fallback behavior when browser storage is unavailable.
+- Use an explicit allowlist of supported fields in shared settings URLs.
+- Exclude private local favourites and saved presets from shared links.
+- Migrate old Vanilla, Convergence and Clever's settings to Reforged.
+- Preserve compatible attributes and display preferences during migration.
+- Reset retired-regulation weapon and affinity selections to safe Reforged
+  defaults, avoiding collisions between different mods' IDs.
+- Preserve existing valid Reforged preferences.
+- Retain graceful fallbacks for worker loading or computation failures.
+
+========================================================================
+9. INTERNAL REFACTORING AND MAINTAINABILITY
+========================================================================
+
+- Split the large weapon table component into smaller modules for row
+  rendering, table types, column resolution, visibility and memoization.
+- Extract weapon analysis and comparison views from the tools dialog.
+- Centralize shared analysis formatting, layout and settings validation.
+- Separate attack-result caching and worker scheduling from ordinary table
+  filtering and presentation.
+- Share serializable attack-scenario definitions between synchronous and
+  background calculation paths.
+- Maintain the existing calculation engine instead of replacing its working
+  formulas as part of the UI and performance refactors.
+- Resolve TypeScript typing issues introduced during feature development.
+- Pin compatible React type dependency versions where required.
+- Add DEVELOPMENT.md documenting architecture, calculation conventions,
+  database updates, testing, profiling and deployment.
+- Add a permanent synthetic regression test suite and fixtures, runnable
+  using yarn test:regression without external regulation files or a network.
+- Add a standalone release audit utility used to validate emitted bundles,
+  registered regulation data, build-data equality and core result hydration.
+- Preserve the yarn buildData:reforged update workflow for future versions.
+- Separate local extraction inputs and installer backups from the active
+  publish repository; retain Git history and recovery copies.
+
+========================================================================
+10. VALIDATION AND CURRENT LIMITATIONS
+========================================================================
+
+Most recent recorded automated release checks (November 28, 2026):
+
+  Synthetic regression suite              PASS
+  Retired regulation settings migration   PASS
+  TypeScript compilation                  PASS
+  Vite production build                   PASS
+  Registered regulation databases         1
+  Successfully audited databases          1
+  Weapon entries                          6,477
+  Core/hydrated calculation comparisons   12,954
+  Audit errors                            0
+  Audit review items                      0
+  Source/build database match             PASS
+
+The synthetic suite covers 150 decoded weapon fixtures, 150 core/hydrated
+results, 75 attribute pairs for marginal gains/caps, selected baseline
+outputs, sorting, filters, graph caches, settings, presets, column layout,
+virtual row geometry and row memoization.
+
+Representative in-game AR reference checked during development:
+  Fire Knight's Fated Longsword +25, one-handed, no conditional buffs
+  STR 23 / DEX 40 / INT 11 / FAI 46 / ARC 50
+  Total AR: 533; physical and fire components each display 80 + 186.
+  Individual displayed components are truncated, so their displayed sum
+  can differ slightly from the displayed total AR.
+
+The recorded checks do not prove every weapon's in-game behavior or actual
+Web Worker integration in a browser. Final production-browser testing,
+including the optional background worker, remains a separate release check.
+The Vite main-bundle size advisory is still present; it is not a build error.
+Potential overlapping status-buildup correction data has not been changed
+without an independently verified in-game discrepancy.
+
+The recorded audit predates final confirmation of historical database
+archiving and public deployment. These notes describe the implemented
+local fork, not a claim that every change is already live on GitHub Pages.
+
+========================================================================
+END OF CUMULATIVE CHANGELOG
+========================================================================
