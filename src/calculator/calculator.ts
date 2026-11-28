@@ -215,16 +215,50 @@ export default function getWeaponAttack({
     scalingPercent[attackPowerType] = (totalScaling - 1) * 100
   }
 
+  const result: WeaponAttackResult = {
+    attributeARContributions,
+    evaluateWeaponScenario: undefined,
+    getNextPointARGain: undefined,
+    getScalingEfficiency: undefined,
+    attributeBonusMultipliers: weapon.attributeBonuses
+      ? {
+          poise: weapon.attributeBonuses.poise[
+            Math.max(1, Math.min(99, Math.trunc(attributes.str)))
+          ] ?? 1,
+          critical: weapon.attributeBonuses.critical[
+            Math.max(1, Math.min(99, Math.trunc(attributes.dex)))
+          ] ?? 1,
+          staminaCost: weapon.attributeBonuses.staminaCost[
+            Math.max(1, Math.min(99, Math.trunc(attributes.dex)))
+          ] ?? 1,
+        }
+      : undefined,
+    upgradeLevel,
+    baseAttackPower,
+    scalingPercent,
+    attackPower,
+    guardCutRate,
+    stability,
+    spellScaling,
+    ineffectiveAttributes,
+    ineffectiveAttackPowerTypes,
+  };
+  return skipScalingEfficiency ? result : attachWeaponAnalysis({ weapon, attributes, twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty }, result);
+}
+
+/** Reattach lazy analysis to a core result without recalculating base AR. */
+export function attachWeaponAnalysis({ weapon, attributes, twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty = 0.4 }: WeaponAttackOptions, result: WeaponAttackResult): WeaponAttackResult {
+  const { attackPower, ineffectiveAttributes, ineffectiveAttackPowerTypes } = result;
   let nextPointCache: Map<Attribute, NextPointARGain | undefined> | undefined;
   return {
-    attributeARContributions,
-    evaluateWeaponScenario: skipScalingEfficiency ? undefined : (changes, level = upgradeLevel, trace = false) => getWeaponAttack({
+    ...result,
+    evaluateWeaponScenario: (changes, level = upgradeLevel, trace = false) => getWeaponAttack({
       weapon, attributes: { ...attributes, ...changes }, twoHanding,
       upgradeLevel: Math.max(0, Math.min(weapon.attack.length - 1, Math.trunc(level))),
       disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty,
       skipScalingEfficiency: true, traceContributions: trace,
     }),
-    getNextPointARGain: skipScalingEfficiency ? undefined : (attribute) => {
+    getNextPointARGain: (attribute) => {
       nextPointCache ??= new Map();
       if (nextPointCache.has(attribute)) return nextPointCache.get(attribute);
       const level = attributes[attribute];
@@ -256,20 +290,7 @@ export default function getWeaponAttack({
       nextPointCache.set(attribute, result);
       return result;
     },
-    attributeBonusMultipliers: weapon.attributeBonuses
-      ? {
-          poise: weapon.attributeBonuses.poise[
-            Math.max(1, Math.min(99, Math.trunc(attributes.str)))
-          ] ?? 1,
-          critical: weapon.attributeBonuses.critical[
-            Math.max(1, Math.min(99, Math.trunc(attributes.dex)))
-          ] ?? 1,
-          staminaCost: weapon.attributeBonuses.staminaCost[
-            Math.max(1, Math.min(99, Math.trunc(attributes.dex)))
-          ] ?? 1,
-        }
-      : undefined,
-    getScalingEfficiency: skipScalingEfficiency ? undefined : makeScalingEfficiency({
+    getScalingEfficiency: makeScalingEfficiency({
       weapon, attributes, upgradeLevel, ineffectiveAttackPowerTypes,
       requirementStrength: level => adjustAttributesForTwoHanding({
         weapon, twoHanding, attributes: { ...attributes, str: level },
@@ -282,15 +303,6 @@ export default function getWeaponAttack({
         skipScalingEfficiency: true,
       }).attackPower,
     }),
-    upgradeLevel,
-    baseAttackPower,
-    scalingPercent,
-    attackPower,
-    guardCutRate,
-    stability,
-    spellScaling,
-    ineffectiveAttributes,
-    ineffectiveAttackPowerTypes,
   };
 }
 

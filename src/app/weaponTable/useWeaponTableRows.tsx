@@ -1,6 +1,8 @@
 import { measureWork } from "../performanceMetrics.ts";
 import { useDeferredValue, useMemo } from "react";
-import getWeaponAttack, {
+import { useAttackRows } from "./useAttackRows.ts";
+import type { AttackScenario } from "../../calculator/weaponBatch.ts";
+import {
   allAttackPowerTypes,
   AttackPowerType,
   WeaponType,
@@ -24,6 +26,7 @@ import { matchesNumeric, weaponKey, type NumericFilters } from "./weaponInsights
 import type { SecondarySort } from "./tablePreferences.ts";
 interface WeaponTableRowsOptions {
   secondarySort?: SecondarySort;
+  backgroundCalculations: boolean;
   numericFilters: NumericFilters;
   pinnedKeys: readonly string[];
   weapons: readonly Weapon[];
@@ -60,6 +63,7 @@ interface WeaponTableRowsResult {
   spellScaling: boolean;
 
   total: number;
+  calculating: boolean;
 }
 
 /**
@@ -76,19 +80,23 @@ const useWeaponTableRows = ({
   sortBy,
   reverse,
   secondarySort,
+  backgroundCalculations,
   ...options
 }: WeaponTableRowsOptions): WeaponTableRowsResult => {
   // Defer filtering based on app state changes because this can be CPU intensive if done while
   // busy rendering
   const numericFilters = useDeferredValue(options.numericFilters);
   const pinnedKeys = useDeferredValue(options.pinnedKeys);
-  const attributes = useDeferredValue(options.attributes);
-  const twoHanding = useDeferredValue(options.twoHanding);
+  const deferredAttributes = useDeferredValue(options.attributes);
+  const attributes = backgroundCalculations ? options.attributes : deferredAttributes;
+  const deferredTwoHanding = useDeferredValue(options.twoHanding);
+  const twoHanding = backgroundCalculations ? options.twoHanding : deferredTwoHanding;
   const weaponTypes = useDeferredValue(options.weaponTypes);
   const affinityIds = useDeferredValue(options.affinityIds);
   const effectiveOnly = useDeferredValue(options.effectiveOnly);
   const includeDLC = useDeferredValue(options.includeDLC);
-  const includeArcaneBonus = useDeferredValue(options.includeArcaneBonus);
+  const deferredIncludeArcaneBonus = useDeferredValue(options.includeArcaneBonus);
+  const includeArcaneBonus = backgroundCalculations ? options.includeArcaneBonus : deferredIncludeArcaneBonus;
   const selectedWeapons = useDeferredValue(options.selectedWeapons);
 
   const specialUpgradeLevel = toSpecialUpgradeLevel(regularUpgradeLevel);
@@ -105,38 +113,11 @@ const useWeaponTableRows = ({
     return tmp;
   }, [weapons]);
 
-  // Cache only the current calculation scenario. Filter/sort/pin changes reuse the
-  // same result objects and their lazy scaling analysis. Weak keys do not retain old data.
-  const calculateRow = useMemo(() => {
-    const cache = new WeakMap<Weapon, WeaponTableRowData>();
-    return (weapon: Weapon): WeaponTableRowData => {
-      const cached = cache.get(weapon);
-      if (cached) return cached;
-      let upgradeLevel = 0;
-      if (weapon.attack.length - 1 === maxSpecialUpgradeLevel) {
-        upgradeLevel = specialUpgradeLevel;
-      } else {
-        upgradeLevel = Math.min(regularUpgradeLevel, weapon.attack.length - 1);
-      }
-
-      const weaponAttackResult = getWeaponAttack({
-        weapon,
-        attributes,
-        twoHanding,
-        upgradeLevel,
-        disableTwoHandingAttackPowerBonus: regulationVersion.disableTwoHandingAttackPowerBonus,
-        includeArcaneBonus,
-        ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty,
-      });
-
-      const row: WeaponTableRowData = [weapon, weaponAttackResult];
-      cache.set(weapon, row);
-      return row;
-    };
-  }, [
-    attributes, twoHanding, regularUpgradeLevel, specialUpgradeLevel,
-    regulationVersion, includeArcaneBonus,
-  ]);
+  const scenario = useMemo<AttackScenario>(() => ({
+    attributes, twoHanding, regularUpgradeLevel, specialUpgradeLevel, maxSpecialUpgradeLevel,
+    disableTwoHandingAttackPowerBonus: regulationVersion.disableTwoHandingAttackPowerBonus,
+    includeArcaneBonus, ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty,
+  }), [attributes, twoHanding, regularUpgradeLevel, specialUpgradeLevel, regulationVersion, includeArcaneBonus]);
 
   const effectiveAttributes = effectiveOnly ? attributes : undefined;
   const effectiveTwoHanding = effectiveOnly && twoHanding;
@@ -160,8 +141,14 @@ const useWeaponTableRows = ({
   }, [weapons, disableWeaponTypeFilter, weaponTypes, affinityIds, regulationVersion,
     effectiveAttributes, includeDLC, effectiveTwoHanding, uninfusableWeaponTypes, selectedWeapons]);
 
-  const calculatedRows = useMemo(() => measureWork("weapon AR / cache lookup", () => filteredWeapons.map(calculateRow)),
-    [filteredWeapons, calculateRow]);
+  const requiredWeapons = useMemo(() => {
+    if (!pinnedKeys.length) return filteredWeapons;
+    const pins = new Set(pinnedKeys);
+    return [...new Set([...filteredWeapons, ...weapons.filter(weapon => pins.has(weaponKey(weapon)))])];
+  }, [filteredWeapons, weapons, pinnedKeys]);
+  const { rows: attackRows, pending: calculating } = useAttackRows(weapons, requiredWeapons, scenario, backgroundCalculations);
+  const calculatedRows = useMemo(() => calculating ? [] : filteredWeapons.map(weapon => attackRows.get(weapon)!),
+    [filteredWeapons, attackRows, calculating]);
   const filteredRows = useMemo(() => measureWork("numeric filters", () => calculatedRows.filter(row => matchesNumeric(row, numericFilters))),
     [calculatedRows, numericFilters]);
 
@@ -192,7 +179,7 @@ const useWeaponTableRows = ({
   // Resolve pins even outside the current filters, in saved order.
   // Preserve the original preference for a filtered row if a key is duplicated.
   const pinnedRows = useMemo(() => {
-    if (!pinnedKeys.length) return [];
+    if (!pinnedKeys.length || calculating) return [];
     const pinnedSet = new Set(pinnedKeys);
     const selectedByKey = new Map<string, WeaponTableRowData>();
     for (const row of filteredRows) {
@@ -202,13 +189,13 @@ const useWeaponTableRows = ({
     const byKey = new Map<string, WeaponTableRowData>();
     for (const weapon of weapons) {
       const key = weaponKey(weapon);
-      if (pinnedSet.has(key)) byKey.set(key, selectedByKey.get(key) ?? calculateRow(weapon));
+      if (pinnedSet.has(key)) byKey.set(key, selectedByKey.get(key) ?? attackRows.get(weapon)!);
     }
     return pinnedKeys.flatMap(key => {
       const row = byKey.get(key);
       return row ? [row] : [];
     });
-  }, [weapons, pinnedKeys, calculateRow, filteredRows]);
+  }, [weapons, pinnedKeys, attackRows, filteredRows, calculating]);
 
   const memoizedAttackPowerTypes = useMemo(
     () => attackPowerTypes,
@@ -261,6 +248,7 @@ const useWeaponTableRows = ({
     weakRateTypes: memoizedWeakRateTypes,
     spellScaling,
     total: filteredRows.length,
+    calculating,
   };
 };
 

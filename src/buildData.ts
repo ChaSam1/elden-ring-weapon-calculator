@@ -15,6 +15,9 @@ import { env } from "node:process";
 import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
+import { packRegulationData, parseRegulationData } from "./regulationPacking.ts";
+import { deepStrictEqual } from "node:assert";
 import makeDebug from "debug";
 import dotenv from "dotenv";
 import { XMLParser } from "fast-xml-parser";
@@ -1199,4 +1202,11 @@ const regulationDataJson: EncodedRegulationDataJson = {
   weapons: weaponsJson,
 };
 
-writeFileSync(outputFile, JSON.stringify(regulationDataJson));
+const legacyJson = JSON.stringify(regulationDataJson);
+const packedJson = JSON.stringify(packRegulationData(regulationDataJson));
+// Validate the serialized form, including optional fields and explicit nulls.
+deepStrictEqual(parseRegulationData(packedJson), JSON.parse(legacyJson));
+const usePacked = Buffer.byteLength(packedJson) < Buffer.byteLength(legacyJson) &&
+  gzipSync(packedJson).length < gzipSync(legacyJson).length;
+writeFileSync(outputFile, usePacked ? packedJson : legacyJson);
+console.log(`Regulation encoding: ${usePacked ? "shape-rows-v1" : "legacy"} (${Buffer.byteLength(usePacked ? packedJson : legacyJson)} bytes)`);

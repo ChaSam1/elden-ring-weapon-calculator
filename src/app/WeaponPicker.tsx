@@ -49,6 +49,7 @@ function WeaponPicker({ onSelectedWeaponsChanged, weaponOptions, selectedWeapons
       <Autocomplete
         multiple
         options={weaponOptions}
+        isOptionEqualToValue={(option, selected) => option.value === selected.value}
         value={selectedWeapons}
         onChange={handleOnChange}
         renderInput={(params) => <TextField {...params} label="Weapons" />}

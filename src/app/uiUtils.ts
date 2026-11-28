@@ -12,7 +12,6 @@ import lightningAffinityIcon from "./img/lightningAffinity.webp";
 import sacredAffinityIcon from "./img/sacredAffinity.webp";
 import poisonAffinityIcon from "./img/poisonAffinity.webp";
 import bloodAffinityIcon from "./img/bloodAffinity.webp";
-import occultAffinityIcon from "./img/occultAffinity.webp";
 import errBestialAffinityIcon from "./img/errBestialAffinity.webp";
 import errBlessedAffinityIcon from "./img/errBlessedAffinity.webp";
 import errBoltAffinityIcon from "./img/errBoltAffinity.webp";
@@ -28,19 +27,6 @@ import errOccultAffinityIcon from "./img/errOccultAffinity.webp";
 import errRottenAffinityIcon from "./img/errRottenAffinity.webp";
 import errSacredAffinityIcon from "./img/errSacredAffinity.webp";
 import errSoporificAffinityIcon from "./img/errSoporificAffinity.webp";
-import cnvAberrantAffinityIcon from "./img/cnvAberrantAffinity.webp";
-import cnvBestialAffinityIcon from "./img/cnvBestialAffinity.webp";
-import cnvDeathAffinityIcon from "./img/cnvDeathAffinity.webp";
-import cnvDragonkinAffinityIcon from "./img/cnvDragonkinAffinity.webp";
-import cnvFlameAffinityIcon from "./img/cnvFlameAffinity.webp";
-import cnvFrenzyAffinityIcon from "./img/cnvFrenzyAffinity.webp";
-import cnvGodslayerAffinityIcon from "./img/cnvGodslayerAffinity.webp";
-import cnvGravityAffinityIcon from "./img/cnvGravityAffinity.webp";
-import cnvLavaAffinityIcon from "./img/cnvLavaAffinity.webp";
-import cnvMysticAffinityIcon from "./img/cnvMysticAffinity.webp";
-import cnvNightAffinityIcon from "./img/cnvNightAffinity.webp";
-import cnvRottenAffinityIcon from "./img/cnvRottenAffinity.webp";
-import cnvStormAffinityIcon from "./img/cnvStormAffinity.webp";
 import scarletRotStatusIcon from "./img/scarletRotStatus.webp";
 import madnessStatusIcon from "./img/madnessStatus.webp";
 import sleepStatusIcon from "./img/sleepStatus.webp";
@@ -54,23 +40,6 @@ export interface AffinityOption {
   text: string;
   icon?: string;
 }
-
-export const affinityOptions = new Map<number, AffinityOption>([
-  [0, { text: "Standard", icon: standardAffinityIcon }],
-  [1, { text: "Heavy", icon: heavyAffinityIcon }],
-  [2, { text: "Keen", icon: keenAffinityIcon }],
-  [3, { text: "Quality", icon: qualityAffinityIcon }],
-  [8, { text: "Magic", icon: magicAffinityIcon }],
-  [4, { text: "Fire", icon: fireAffinityIcon }],
-  [5, { text: "Flame Art", icon: fireAffinityIcon }],
-  [6, { text: "Lightning", icon: lightningAffinityIcon }],
-  [7, { text: "Sacred", icon: sacredAffinityIcon }],
-  [9, { text: "Cold", icon: coldAffinityIcon }],
-  [10, { text: "Poison", icon: poisonAffinityIcon }],
-  [11, { text: "Blood", icon: bloodAffinityIcon }],
-  [12, { text: "Occult", icon: occultAffinityIcon }],
-  [-1, { text: "Unique", icon: specialWeaponIcon }], // Special fake affinity ID for uninfusable weapon s
-]);
 
 /**
  * Affinity names from the Elden Ring Reforged Mod
@@ -102,35 +71,6 @@ export const reforgedAffinityOptions = new Map<number, AffinityOption>([
   [14, { text: "Soporific", icon: errSoporificAffinityIcon }],
   [15, { text: "Frenzied", icon: errFrenziedAffinityIcon }],
   [23, { text: "Fated", icon: errFatedAffinityIcon }],
-  [-1, { text: "Unique", icon: specialWeaponIcon }], // Special fake affinity ID for uninfusable weapons
-]);
-
-/**
- * Affinity names from The Convergence mod
- */
-export const convergenceAffinityOptions = new Map<number, AffinityOption>([
-  [0, { text: "Standard", icon: standardAffinityIcon }],
-  [1, { text: "Heavy", icon: heavyAffinityIcon }],
-  [2, { text: "Keen", icon: keenAffinityIcon }],
-  [3, { text: "Quality", icon: qualityAffinityIcon }],
-  [4, { text: "Glint", icon: magicAffinityIcon }],
-  [5, { text: "Dragonkin", icon: cnvDragonkinAffinityIcon }],
-  [6, { text: "Gravity", icon: cnvGravityAffinityIcon }],
-  [7, { text: "Flame", icon: cnvFlameAffinityIcon }],
-  [8, { text: "Golden", icon: sacredAffinityIcon }],
-  [9, { text: "Draconic", icon: lightningAffinityIcon }],
-  [10, { text: "Bestial", icon: cnvBestialAffinityIcon }],
-  [11, { text: "Night", icon: cnvNightAffinityIcon }],
-  [12, { text: "Lava", icon: cnvLavaAffinityIcon }],
-  [13, { text: "Frenzy", icon: cnvFrenzyAffinityIcon }],
-  [14, { text: "Death", icon: cnvDeathAffinityIcon }],
-  [15, { text: "Godslayer", icon: cnvGodslayerAffinityIcon }],
-  [16, { text: "Frost", icon: coldAffinityIcon }],
-  [17, { text: "Aberrant", icon: cnvAberrantAffinityIcon }],
-  [18, { text: "Bloodflame", icon: bloodAffinityIcon }],
-  [19, { text: "Rotten", icon: cnvRottenAffinityIcon }],
-  [20, { text: "Storm", icon: cnvStormAffinityIcon }],
-  [21, { text: "Mystic", icon: cnvMysticAffinityIcon }],
   [-1, { text: "Unique", icon: specialWeaponIcon }], // Special fake affinity ID for uninfusable weapons
 ]);
 
@@ -363,10 +303,7 @@ export function getReforgedEnemyTypeLabel(type: WeakRateType) {
 }
 
 export const enemyTypeLabelFuncByRegulation: Record<string, (type: WeakRateType) => string> = {
-  latest: getEnemyTypeLabel,
   reforged: getReforgedEnemyTypeLabel,
-  convergence: getEnemyTypeLabel,
-  clevers: getEnemyTypeLabel,
 } as const;
 
 export function getTotalDamageAttackPower(attackPower: Partial<Record<AttackPowerType, number>>) {

@@ -1,4 +1,6 @@
+import { writeSetting } from "../settingsValidation.ts";
 import { VirtualWeaponRows } from "./VirtualWeaponRows.tsx";
+import { ColumnHeaderRow, DataRow } from "./TableRows.tsx";
 import { measureWork, recordWork } from "../performanceMetrics.ts";
 import {
   memo,
@@ -15,54 +17,28 @@ import {
   Typography,
   Button,
 } from "@mui/material";
-import type { SystemStyleObject, Theme } from "@mui/system";
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import ArrowDropUpIcon from "@mui/icons-material/ArrowDropUp";
 import { AttackPowerType } from "../../calculator/calculator.ts";
-import type { Weapon, WeaponAttackResult } from "../../calculator/calculator.ts";
 import type { SortBy } from "../../search/sortWeapons.ts";
 import getWeaponTableColumns from "./getWeaponTableColumns.tsx";
 import { InsightsTools, type InsightsToolsProps } from "./WeaponToolsLauncher.tsx";
-import { metricDefinitions } from "./weaponInsights.ts";
-import { defaultLayout, normalizeLayout, layoutKey, readStored, saveStored, orderByIds, emptyDamageColumn, applyFrozenGroups, affinityWinners, columnId as getColumnId, type SecondarySort } from "./tablePreferences.ts";
+import { columnStorageKey, defaultHiddenColumns, loadHiddenColumns } from "./columnVisibility.ts";
+import { defaultLayout, normalizeLayout, layoutKey, readStored, saveStored, affinityWinners, type SecondarySort } from "./tablePreferences.ts";
+import { resolveTableColumns } from "./resolveTableColumns.ts";
 import { ColumnPicker } from "./ColumnPicker.tsx";
 import { ScalingEfficiencyContext } from "./tableRenderers.tsx";
 import {
   Scrollbar,
   ScrollbarThumb,
   WeaponTableBody,
-  WeaponTableColumn,
   WeaponTableColumnGroup,
   WeaponTableColumnGroupHeaderRow,
-  WeaponTableColumnHeaderRow,
-  WeaponTableDataRow,
   WeaponTableGroup,
   WeaponTableGroupHeaderRow,
 } from "./tableStyledComponents.tsx";
 import type { WeakRateType } from "../../calculator/weakRates.ts";
 
-export type WeaponTableRowData = [Weapon, WeaponAttackResult];
-
-export interface WeaponTableRowGroup {
-  key: string;
-  name?: string;
-  rows: readonly WeaponTableRowData[];
-}
-
-export interface WeaponTableColumnDef {
-  key: string;
-  sortBy?: SortBy;
-  header: ReactNode;
-  render(row: WeaponTableRowData): ReactNode;
-  sx?: SystemStyleObject<Theme> | ((theme: Theme) => SystemStyleObject<Theme>);
-}
-
-export interface WeaponTableColumnGroupDef {
-  key: string;
-  header?: string;
-  columns: readonly WeaponTableColumnDef[];
-  sx?: SystemStyleObject<Theme> | ((theme: Theme) => SystemStyleObject<Theme>);
-}
+import type { WeaponTableRowData, WeaponTableRowGroup } from "./tableTypes.ts";
+export type { WeaponTableRowData, WeaponTableRowGroup, WeaponTableColumnDef, WeaponTableColumnGroupDef } from "./tableTypes.ts";
 
 interface Props extends Omit<InsightsToolsProps, "rows"> {
   secondarySort?: SecondarySort;
@@ -122,148 +98,9 @@ interface Props extends Omit<InsightsToolsProps, "rows"> {
   onReverseChanged(reverse: boolean): void;
 }
 
-/**
- * The row in the weapon table containing headers for each column
- */
-const ColumnHeaderRow = memo(function ColumnHeaderRow({
-  columnGroups,
-  sortBy,
-  reverse,
-  onSortByChanged,
-  onReverseChanged,
-}: {
-  columnGroups: readonly WeaponTableColumnGroupDef[];
-  sortBy: SortBy;
-  reverse: boolean;
-  onSortByChanged(sortBy: SortBy): void;
-  onReverseChanged(reverse: boolean): void;
-}) {
-  const onColumnClicked = (column: WeaponTableColumnDef) => {
-    if (column.sortBy) {
-      if (column.sortBy === sortBy) {
-        onReverseChanged(!reverse);
-      } else {
-        onSortByChanged(column.sortBy);
-        onReverseChanged(false);
-      }
-    }
-  };
-
-  return (
-    <WeaponTableColumnHeaderRow role="row">
-      {columnGroups.map(({ key, sx, columns }) => (
-        <WeaponTableColumnGroup key={key} sx={sx}>
-          {columns.map((column) => (
-            <Box
-              key={column.key}
-              display="grid"
-              sx={[
-                {
-                  flex: "1 1 0",
-                  gridTemplateRows: "24px 1fr",
-                  alignItems: "start",
-                  justifyContent: "center",
-                  borderRadius: "9999px",
-                  position: "relative",
-                  pt: 1,
-                },
-                column.sortBy
-                  ? {
-                      cursor: "pointer",
-                      userSelect: "none",
-                      ":hover": { backgroundColor: "rgba(245, 189, 99, 0.08)" },
-                    }
-                  : {},
-                column.sx ?? {},
-              ]}
-              tabIndex={0}
-              role="columnheader"
-              aria-sort={
-                column.sortBy === sortBy ? (reverse ? "ascending" : "descending") : undefined
-              }
-              onClick={column.sortBy ? () => onColumnClicked(column) : undefined}
-              onKeyDown={
-                column.sortBy
-                  ? (evt) => {
-                      if (evt.key === " " || evt.key === "Enter") {
-                        onColumnClicked(column);
-                        evt.preventDefault();
-                      }
-                    }
-                  : undefined
-              }
-            >
-              {column.header}
-              {column.sortBy === sortBy &&
-                (reverse ? (
-                  <ArrowDropUpIcon sx={{ justifySelf: "center" }} fontSize="small" />
-                ) : (
-                  <ArrowDropDownIcon sx={{ justifySelf: "center" }} fontSize="small" />
-                ))}
-            </Box>
-          ))}
-        </WeaponTableColumnGroup>
-      ))}
-    </WeaponTableColumnHeaderRow>
-  );
-});
-
-/**
- * A row in the weapon table containing a single weapon
- */
-const DataRow = memo(function DataRow({
-  columnGroups,
-  row,
-  winners,
-  virtualIndex,
-  virtualStripe,
-}: {
-  columnGroups: readonly WeaponTableColumnGroupDef[];
-  row: WeaponTableRowData;
-  winners?: ReadonlySet<SortBy>;
-  virtualIndex?: number;
-  virtualStripe?: boolean;
-}) {
-  return (
-    <WeaponTableDataRow role="row" data-weapon-row="true" data-virtual-stripe={virtualStripe} aria-rowindex={virtualIndex === undefined ? undefined : virtualIndex + 3}>
-      {columnGroups.map(({ key, sx, columns }) => (
-        <WeaponTableColumnGroup key={key} sx={sx}>
-          {columns.map((column) => (
-            <WeaponTableColumn key={column.key} role="cell" sx={[column.sx??{},column.sortBy&&winners?.has(column.sortBy)?{boxShadow:"inset 0 -2px 0 #78a96e",bgcolor:"rgba(100,170,100,0.10)"}:{}]}>
-              {column.render(row)}
-            </WeaponTableColumn>
-          ))}
-        </WeaponTableColumnGroup>
-      ))}
-    </WeaponTableDataRow>
-  );
-});
-
 // React Profiler reports render work in development/profiling builds, not layout or paint.
 function profileTableRender(_id: string, _phase: string, actualDuration: number) {
   recordWork("table React render", actualDuration);
-}
-
-const columnStorageKey =
-  "err-calculator-hidden-columns-v3";
-const legacyColumnStorageKey = "err-calculator-hidden-columns-v1";
-const insightHiddenColumns=metricDefinitions.map(([key])=>"insightMetrics:"+key);
-const defaultHiddenColumns = [...["str", "dex", "int", "fai", "arc"].map(
-  attribute => "nextPointAR:" + attribute + "NextPointAR"
-),...insightHiddenColumns];
-
-function loadHiddenColumns(): string[] {
-  try {
-    const current = window.localStorage.getItem(columnStorageKey);
-    const previous=window.localStorage.getItem("err-calculator-hidden-columns-v2");
-    const saved = JSON.parse(current ?? previous ?? window.localStorage.getItem(legacyColumnStorageKey) ?? "[]");
-    const valid = Array.isArray(saved)
-      ? saved.filter((value): value is string => typeof value === "string")
-      : [];
-    return current === null ? [...new Set([...valid, ...(previous===null?defaultHiddenColumns:insightHiddenColumns)])] : valid;
-  } catch {
-    return [...defaultHiddenColumns];
-  }
 }
 
 function WeaponTable({
@@ -311,7 +148,7 @@ function WeaponTable({
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(
+      writeSetting(
         columnStorageKey,
         JSON.stringify(hiddenColumns)
       );
@@ -327,62 +164,12 @@ function WeaponTable({
 
   const rowCount = useMemo(() => rowGroups.reduce((n, group) => n + group.rows.length, 0), [rowGroups]);
   const virtualActive = layout.virtualRows && rowCount > 60 && typeof ResizeObserver !== "undefined";
-  const columnGroups = useMemo<
-    WeaponTableColumnGroupDef[]
-  >(() => {
-    const groups=allColumnGroups.flatMap(group => {
-      // Keep the main weapon name visible.
-      if (group.key === "name") return [group];
-
-      const columns = orderByIds(group.columns.filter(column=>!hiddenSet.has(getColumnId(group,column))&&(!layout.hideEmpty||!emptyDamageColumn(group,column,attackPowerTypes))),column=>getColumnId(group,column),layout.order);
-
-      // Remove empty groups.
-      if (columns.length === 0) return [];
-
-      // Preserve the original layout when nothing is hidden.
-      if (columns.length === group.columns.length) {
-        return [{...group,columns}];
-      }
-
-      const sx = group.sx;
-
-      // Shrink groups when individual columns are hidden.
-      if (
-        sx &&
-        typeof sx === "object" &&
-        "width" in sx &&
-        typeof sx.width === "number"
-      ) {
-        const width = Math.max(
-          80,
-          Math.round(
-            27 + (sx.width - 27) *
-            columns.length / group.columns.length
-          )
-        );
-
-        return [{
-          ...group,
-          columns,
-          sx: { ...sx, width },
-        }];
-      }
-
-      return [{ ...group, columns }];
-    });
-    const ordered=orderByIds(groups.filter(g=>g.key!=="name"),g=>g.key,layout.groupOrder);
-    const arranged = applyFrozenGroups([...groups.filter(g=>g.key==="name"),...ordered],layout);
-    // Keep horizontal geometry independent of which data rows are currently mounted.
-    if (!virtualActive) return arranged;
-    return arranged.map(group => {
-      const sx = group.sx;
-      if (!sx || typeof sx !== "object") return group;
-      const width = "width" in sx && typeof sx.width === "number" ? sx.width : "minWidth" in sx && typeof sx.minWidth === "number" ? sx.minWidth : undefined;
-      if (width === undefined) return group;
-      const flex = "position" in sx && sx.position === "sticky" ? `0 0 ${width}px` : group.key === "name" || group.key === "nameEnd" ? `1 0 ${width}px` : `0 0 ${width}px`;
-      return { ...group, sx: { ...sx, width, minWidth: width, flex } };
-    });
-  }, [allColumnGroups, hiddenSet, layout, attackPowerTypes, virtualActive]);
+  // Only geometry-affecting preferences should invalidate column definitions.
+  const { compact, stickyName, hideEmpty, order, groupOrder, frozen } = layout;
+  const columnLayout = useMemo(() => ({ ...defaultLayout, compact, stickyName, hideEmpty, order, groupOrder, frozen }),
+    [compact, stickyName, hideEmpty, order, groupOrder, frozen]);
+  const columnGroups = useMemo(() => resolveTableColumns(allColumnGroups, hiddenSet, columnLayout, attackPowerTypes, virtualActive),
+    [allColumnGroups, hiddenSet, columnLayout, attackPowerTypes, virtualActive]);
   const displayedRows = useMemo(() => rowGroups.flatMap(group => group.rows), [rowGroups]);
   const highlighted = useMemo(
     () => layout.highlight ? measureWork("affinity highlighting", () => affinityWinners(allFilteredRows, columnGroups, displayedRows)) : undefined,

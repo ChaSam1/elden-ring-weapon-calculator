@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Weapon } from "../calculator/weapon.ts";
-import { decodeRegulationData, type EncodedRegulationDataJson } from "../regulationData.ts";
+import { decodeRegulationData } from "../regulationData.ts";
+import { parseRegulationData } from "../regulationPacking.ts";
 import regulationVersions, { type RegulationVersionName } from "./regulationVersions.tsx";
 import type { DecodeRequest, DecodeResponse } from "./regulationDecodeTypes.ts";
 import { measureWork, recordWork } from "./performanceMetrics.ts";
@@ -37,7 +38,7 @@ async function loadWeapons(name: RegulationVersionName): Promise<Weapon[]> {
     try { return await decodeInWorker({ json, options }); }
     catch (error) { console.warn("Regulation worker unavailable; decoding on main thread.", error); }
   }
-  return measureWork("main-thread regulation decode", () => decodeRegulationData(JSON.parse(json) as EncodedRegulationDataJson, options));
+  return measureWork("main-thread regulation decode", () => decodeRegulationData(parseRegulationData(json), options));
 }
 
 function getWeapons(name: RegulationVersionName): Promise<Weapon[]> {

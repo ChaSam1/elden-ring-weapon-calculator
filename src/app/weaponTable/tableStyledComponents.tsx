@@ -10,6 +10,21 @@ export const WeaponTableBody = styled("div", { skipSx: true, skipVariantsResolve
   ({ theme }) => ({
     display: "grid",
     overflow: "hidden",
+    // Shared styles avoid MUI sx processing for thousands of ordinary cells.
+    "& .err-table-cell": {
+      display: "grid",
+      flex: "1 1 0",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    "& .err-table-winner": {
+      boxShadow: "inset 0 -2px 0 #78a96e",
+      backgroundColor: "rgba(100,170,100,0.10)",
+    },
+    "& .err-scaling-efficient": { color: theme.palette.mode === "dark" ? "#81c784" : "#237a39" },
+    "& .err-scaling-diminishing": { color: theme.palette.mode === "dark" ? "#ffd54f" : "#846000" },
+    "& .err-scaling-severe": { color: theme.palette.mode === "dark" ? "#ffab40" : "#b34d00" },
+    "& .err-scaling-capped": { color: theme.palette.text.secondary },
     [theme.breakpoints.only("xs")]: {
       marginLeft: theme.spacing(-2),
       marginRight: theme.spacing(-2),

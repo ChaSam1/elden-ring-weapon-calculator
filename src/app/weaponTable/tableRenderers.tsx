@@ -29,19 +29,7 @@ function EfficiencyText({ efficiency, originalTitle, children }: {
     ? [originalTitle, info.title].filter(Boolean).join("\n\n")
     : originalTitle;
   if (!colours) return <span title={title}>{children}</span>;
-  return (
-    <Box component="span" title={title}
-      sx={{ color: theme => {
-        switch (info.stage) {
-          case "efficient": return theme.palette.mode === "dark" ? "#81c784" : "#237a39";
-          case "diminishing": return theme.palette.mode === "dark" ? "#ffd54f" : "#846000";
-          case "severe": return theme.palette.mode === "dark" ? "#ffab40" : "#b34d00";
-          case "capped": return theme.palette.text.secondary;
-        }
-      } }}>
-      {children}
-    </Box>
-  );
+  return <span className={`err-scaling-${info.stage}`} title={title}>{children}</span>;
 }
 export const blankIcon = <RemoveIcon color="disabled" fontSize="small" />;
 
@@ -137,7 +125,7 @@ export const AttributeRequirementRenderer = memo(function AttributeRequirementRe
   if (ineffective) {
     return (
       <Typography
-        sx={{ color: (theme) => theme.palette.error.main }}
+        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={
           `${requirement}. Unable to wield this weapon effectively with present` +
           ` ${getAttributeLabel(attribute)} stat`
@@ -168,7 +156,7 @@ export const AttackPowerRenderer = memo(function AttackPowerRenderer({
   if (ineffective) {
     return (
       <Typography
-        sx={{ color: (theme) => theme.palette.error.main }}
+        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}. Unable to wield this weapon effectively with present stats`}
       >
         {round(value)}
@@ -200,7 +188,7 @@ export const AttackPowerWithBaseRenderer = memo(function AttackPowerWithBaseRend
   if (ineffective) {
     return (
       <Typography
-        sx={{ color: (theme) => theme.palette.error.main }}
+        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}. Unable to wield this weapon effectively with present stats`}
       >
         {round(valueBase)} - {-round(value-valueBase)}
@@ -230,7 +218,7 @@ export const ScalingPercentRenderer = memo(function ScalingPercentRenderer({
   if (ineffective) {
     return (
       <Typography
-        sx={{ color: (theme) => theme.palette.error.main }}
+        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}%. Unable to wield this weapon effectively with present stats`}
       >
         {round(value)}%
@@ -272,7 +260,7 @@ export const ScalingPercentWithBaseRenderer = memo(function ScalingPercentWithBa
   if (ineffective) {
     return (
       <Typography
-        sx={{ color: (theme) => theme.palette.error.main }}
+        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}%. Unable to wield this weapon effectively with present stats`}
       >
         {round(valueBase)} - {-round(value*10)/10}%

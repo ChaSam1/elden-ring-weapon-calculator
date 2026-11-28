@@ -11,7 +11,6 @@ import {
   damageTypeIcons,
   damageTypeLabels,
   getAttributeLabel,
-  getEnemyTypeLabel,
   getReforgedEnemyTypeLabel,
   enemyTypeLabelFuncByRegulation,
   getShortAttributeLabel,
@@ -403,33 +402,8 @@ const weakRateReforgedColumns: WeaponTableColumnDef[] = allWeakRateTypes.map((ty
   },
 }));
 
-const weakRateColumns: WeaponTableColumnDef[] = allWeakRateTypes.map((type) => ({
-  key: `${type}WeakRate`,
-  sortBy: `${type}WeakRate`,
-  header: (
-    <Typography
-      component="span"
-      variant="subtitle2"
-      title={`Bonus vs. ${getEnemyTypeLabel(type)}`}
-    >
-      {getEnemyTypeLabel(type)}
-    </Typography>
-  ),
-  render([weapon]) {
-    return (
-      <WeakRateRenderer
-        weapon={weapon}
-        type={type}
-      />
-    );
-  },
-}));
-
 const weakRateColumnsByRegulation: Record<string, WeaponTableColumnDef[]> = {
-  latest: weakRateColumns,
   reforged: weakRateReforgedColumns,
-  convergence: weakRateColumns,
-  clevers: weakRateColumns,
 } as const;
 
 const requirementColumns = allAttributes.map(

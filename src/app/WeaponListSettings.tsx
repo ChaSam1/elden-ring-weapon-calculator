@@ -104,6 +104,8 @@ const BooleanInput = memo(function BooleanInput({ label, checked, onChange }: Bo
 });
 
 interface Props {
+  backgroundCalculations: boolean;
+  onBackgroundCalculationsChanged(value: boolean): void;
   showScalingEfficiency: boolean;
   showScalingTooltips: boolean;
   onShowScalingEfficiencyChanged(value: boolean): void;
@@ -135,6 +137,8 @@ interface Props {
  * Form controls for entering player attributes, basic filters, and display options
  */
 function WeaponListSettings({
+  backgroundCalculations,
+  onBackgroundCalculationsChanged,
   showScalingEfficiency,
   showScalingTooltips,
   onShowScalingEfficiencyChanged,
@@ -247,6 +251,11 @@ function WeaponListSettings({
           label="Scaling efficiency tooltips"
           checked={showScalingTooltips}
           onChange={onShowScalingTooltipsChanged}
+        />
+        <BooleanInput
+          label="Background calculations"
+          checked={backgroundCalculations}
+          onChange={onBackgroundCalculationsChanged}
         />
       </Box>
     </Box>

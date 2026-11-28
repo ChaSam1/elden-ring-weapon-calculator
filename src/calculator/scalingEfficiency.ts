@@ -214,13 +214,16 @@ export function makeScalingEfficiency(options: Options) {
     analyses.sort((a,b) => Number(a.analysis.stage === "capped") - Number(b.analysis.stage === "capped") ||
       b.analysis.next - a.analysis.next || b.analysis.remaining - a.analysis.remaining);
     const best = analyses[0];
+    let cachedTitle: string | undefined;
     const result = {
       stage: best.analysis.stage,
-      title: (attribute ? 'Total weapon AR' : 'This damage type' +
+      get title() {
+        return cachedTitle ??= (attribute ? 'Total weapon AR' : 'This damage type' +
         (analyses.length > 1 ? ' — colour follows best uncapped stat (if any): ' + best.attribute.toUpperCase() : '')) +
         '\n\n' + analyses.map(a => describe(a.attribute, a.analysis)).join('\n\n') +
         '\n\nSoft caps: sustained 5-point unrounded AR gains (75% / 40% of prior peak).' +
-        '\nPractical hard cap: no later full 5-point window averages at least 1 marginal AR per point (before rounding; displayed gains shown separately).'
+        '\nPractical hard cap: no later full 5-point window averages at least 1 marginal AR per point (before rounding; displayed gains shown separately).';
+      },
     };
     displays.set(key, result);
     return result;

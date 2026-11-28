@@ -1,3 +1,4 @@
+import { normalizeLayoutSettings, normalizeSecondary, readJSON, writeSetting } from "../settingsValidation.ts";
 import type { WeaponTableColumnDef, WeaponTableColumnGroupDef, WeaponTableRowData } from "./WeaponTable.tsx";
 import type { SortBy } from "../../search/sortWeapons.ts";
 import { type AttackPowerType } from "../../calculator/calculator.ts";
@@ -5,9 +6,9 @@ import { totalAR, effectivePoise, effectiveCrit, effectiveStamina, insightMetric
 export type LayoutPreferences={compact:boolean;virtualRows:boolean;stickyName:boolean;stickyHeaders:boolean;hideEmpty:boolean;highlight:boolean;order:string[];groupOrder:string[];frozen:string[]};
 export const defaultLayout:LayoutPreferences={compact:false,virtualRows:false,stickyName:false,stickyHeaders:false,hideEmpty:false,highlight:false,order:[],groupOrder:[],frozen:[]};
 export const layoutKey="err-table-layout-v1";
-export function readStored<T>(key:string,fallback:T):T {try {return JSON.parse(window.localStorage.getItem(key)??"null")??fallback;}catch{return fallback;}}
-export function saveStored(key:string,value:unknown){try{window.localStorage.setItem(key,JSON.stringify(value));}catch{/* optional */}}
-export function normalizeLayout(value:unknown):LayoutPreferences {const o=value&&typeof value==="object"?value as Record<string,unknown>:{};const arr=(k:string)=>Array.isArray(o[k])?(o[k] as unknown[]).filter((x):x is string=>typeof x==="string").slice(0,300):[];return {compact:o.compact===true,virtualRows:o.virtualRows===true,stickyName:o.stickyName===true,stickyHeaders:o.stickyHeaders===true,hideEmpty:o.hideEmpty===true,highlight:o.highlight===true,order:arr("order"),groupOrder:arr("groupOrder"),frozen:arr("frozen")};}
+export function readStored<T>(key: string, fallback: T): T { return (readJSON(key) ?? fallback) as T; }
+export function saveStored(key: string, value: unknown) { writeSetting(key, JSON.stringify(value)); }
+export const normalizeLayout = normalizeLayoutSettings;
 export const columnId=(g:WeaponTableColumnGroupDef,c:WeaponTableColumnDef)=>g.key+":"+c.key;
 export function orderByIds<T>(items:readonly T[],getId:(v:T)=>string,order:readonly string[]):T[]{const positions=new Map(order.map((v,i)=>[v,i]));return [...items].sort((a,b)=>(positions.get(getId(a))??Infinity)-(positions.get(getId(b))??Infinity)||0);}
 export function moveId(order:readonly string[],id:string,step:number){const list=[...order];const i=list.indexOf(id),j=i+step;if(i<0||j<0||j>=list.length)return list;[list[i],list[j]]=[list[j],list[i]];return list;}
@@ -70,4 +71,4 @@ export function affinityWinners(
   return map;
 }
 export type SecondarySort={key:SortBy;reverse:boolean};
-export function loadSecondary():SecondarySort|undefined {const s=readStored<unknown>("err-secondary-sort-v1",null);if(!s||typeof s!=="object")return;const o=s as Record<string,unknown>;return typeof o.key==="string"&&o.key.length<80?{key:o.key as SortBy,reverse:o.reverse===true}:undefined;}
+export function loadSecondary(): SecondarySort | undefined { return normalizeSecondary(readJSON("err-secondary-sort-v1")); }

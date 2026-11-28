@@ -1,16 +1,13 @@
 import type { ReactNode } from "react";
 import { Link } from "@mui/material";
 import {
-  affinityOptions,
   reforgedAffinityOptions,
-  convergenceAffinityOptions,
-  getEnemyTypeLabel,
   getReforgedEnemyTypeLabel,
   type AffinityOption,
 } from "./uiUtils.ts";
 import { WeakRateType } from "../calculator/weakRates.ts";
 
-export type RegulationVersionName = "latest" | "reforged" | "convergence" | "clevers";
+export type RegulationVersionName = "reforged";
 
 export interface RegulationVersion {
   name: string;
@@ -56,12 +53,6 @@ export interface RegulationVersion {
 }
 
 const regulationVersions: Record<RegulationVersionName, RegulationVersion> = {
-  latest: {
-    name: "Patch 1.16.1 (latest)",
-    affinityOptions,
-    getEnemyTypeLabel,
-    fetch: () => fetch(`./regulation-vanilla-v1.16.1.js?${import.meta.env.VITE_DATA_FORMAT}`),
-  },
   reforged: {
     name: "ELDEN RING Reforged",
     info: (
@@ -83,47 +74,6 @@ const regulationVersions: Record<RegulationVersionName, RegulationVersion> = {
     ineffectiveAttributePenalty: 0.5,
     statusAdditionalCalcCorrectGraphId: 1007,
     fetch: () => fetch(`./regulation-reforged-v2.3.10.1.js?${import.meta.env.VITE_DATA_FORMAT}`),
-  },
-  convergence: {
-    name: "The Convergence Mod",
-    info: (
-      <>
-        Using regulation data from{" "}
-        <Link
-          href="https://www.nexusmods.com/eldenring/mods/3419"
-          target="_blank"
-          rel="noopener noreferer"
-        >
-          The Convergence Mod
-        </Link>{" "}
-        v2.2.3A
-      </>
-    ),
-    affinityOptions: convergenceAffinityOptions,
-    getEnemyTypeLabel,
-    maxUpgradeLevel: 15,
-    splitSpellScaling: true,
-    fetch: () => fetch(`./regulation-convergence-v2.2.3A.js?${import.meta.env.VITE_DATA_FORMAT}`),
-  },
-  clevers: {
-    name: "Clever's Moveset Modpack",
-    info: (
-      <>
-        Using regulation data from{" "}
-        <Link
-          href="https://www.nexusmods.com/eldenring/mods/1928"
-          target="_blank"
-          rel="noopener noreferer"
-        >
-          Clever&apos;s Moveset Modpack
-        </Link>{" "}
-        v25.0
-      </>
-    ),
-    affinityOptions,
-    getEnemyTypeLabel,
-    disableWeaponTypeFilter: true,
-    fetch: () => fetch(`./regulation-clevers-v25.0.js?${import.meta.env.VITE_DATA_FORMAT}`),
   },
 };
 

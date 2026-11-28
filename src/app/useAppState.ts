@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { type Attribute, type Attributes, WeaponType } from "../calculator/calculator.ts";
 import type { SortBy } from "../search/sortWeapons.ts";
 import type { RegulationVersionName } from "./regulationVersions.tsx";
-import regulationVersions from "./regulationVersions.tsx";
 import { dlcWeaponTypes } from "./uiUtils.ts";
 import { type WeaponOption } from "./WeaponPicker.tsx";
-import { allAttributes, minimumAttributes } from "../calculator/attributes.ts";
-import { importSharedConfig } from "./shareSettings.ts";
+import { minimumAttributes } from "../calculator/attributes.ts";
+import { clearSharedConfig, importSharedConfig, sanitizeAppSettings } from "./shareSettings.ts";
+import { readJSON, writeSetting } from "./settingsValidation.ts";
 
-interface AppState {
+export interface AppState {
   readonly regulationVersionName: RegulationVersionName;
   readonly attributes: Attributes;
   readonly twoHanding: boolean;
@@ -30,7 +30,6 @@ interface AppState {
 }
 
 interface UpdateAppState extends AppState {
-  setRegulationVersionName(regulationVersionName: RegulationVersionName): void;
   setAttribute(attribute: Attribute, value: number): void;
   setTwoHanding(twoHanding: boolean): void;
   setUpgradeLevel(upgradeLevel: number): void;
@@ -50,7 +49,7 @@ interface UpdateAppState extends AppState {
 }
 
 const defaultAppState: AppState = {
-  regulationVersionName: "latest",
+  regulationVersionName: "reforged",
   attributes: {
     str: 30,
     dex: 30,
@@ -80,67 +79,17 @@ const defaultAppState: AppState = {
  * @returns the initial state of the app, restored from localstorage and the URL if available
  */
 function getInitialAppState() {
-  const appState = { ...defaultAppState };
-
-  try {
-    const storedAppState = localStorage.getItem("appState");
-    if (storedAppState) {
-      Object.assign(appState, JSON.parse(storedAppState));
-    }
-  } catch {
-    /* ignored */
-  }
-
-  appState.ghPages = window.location.pathname.substring(1) === "elden-ring-weapon-calculator";
-  const regulationVersionName = window.location.pathname.substring(appState.ghPages ? 2 : 1);
-  if (regulationVersionName && regulationVersionName in regulationVersions) {
-    appState.regulationVersionName = regulationVersionName as RegulationVersionName;
-  }
-
-  const shared=importSharedConfig();
-  if(shared){
-    const next={...appState};
-    if(typeof shared.regulationVersionName==="string"&&Object.prototype.hasOwnProperty.call(regulationVersions,shared.regulationVersionName))next.regulationVersionName=shared.regulationVersionName as RegulationVersionName;
-    if(shared.attributes&&typeof shared.attributes==="object"){const attrs=shared.attributes as Partial<Attributes>;next.attributes={...next.attributes};for(const a of allAttributes){const n=attrs[a];if(typeof n==="number"&&Number.isFinite(n))next.attributes[a]=Math.max(minimumAttributes[a],Math.min(99,Math.trunc(n)));}}
-    if(typeof shared.upgradeLevel==="number"&&Number.isFinite(shared.upgradeLevel))next.upgradeLevel=Math.max(0,Math.min(25,Math.trunc(shared.upgradeLevel)));
-    for(const key of ["twoHanding","includeDLC","includeArcaneBonus","effectiveOnly","splitDamage","showBaseDamage","groupWeaponTypes","numericalScaling","showScalingAsPercent","reverse"] as const){if(typeof shared[key]==="boolean")next[key]=shared[key] as boolean;}
-    if(Array.isArray(shared.weaponTypes)&&shared.weaponTypes.every(n=>typeof n==="number"&&Number.isInteger(n)))next.weaponTypes=shared.weaponTypes as WeaponType[];
-    if(Array.isArray(shared.affinityIds)&&shared.affinityIds.every(n=>typeof n==="number"&&Number.isInteger(n)))next.affinityIds=shared.affinityIds;
-    if(typeof shared.sortBy==="string"&&shared.sortBy.length<80)next.sortBy=shared.sortBy as SortBy;
-    if(Array.isArray(shared.selectedWeapons)&&shared.selectedWeapons.every(v=>v&&typeof v.label==="string"&&typeof v.value==="string"&&typeof v.type==="string"))next.selectedWeapons=shared.selectedWeapons.map(v=>({label:v.label,value:v.value,type:v.type}));
-    Object.assign(appState,next);
-    try{localStorage.setItem("appState",JSON.stringify(appState));const url=new URL(window.location.href);url.searchParams.delete("config");window.history.replaceState(null,"",url.toString());}catch{/* optional */}
-  }
-  appState.attributes = { ...appState.attributes };
-
-for (const attribute of allAttributes) {
-  appState.attributes[attribute] = Math.max(
-    minimumAttributes[attribute],
-    appState.attributes[attribute],
-  );
+  const stored = sanitizeAppSettings(readJSON("appState"));
+  const appState = { ...defaultAppState, ...stored, attributes: { ...defaultAppState.attributes, ...stored.attributes } };
+  const parts = window.location.pathname.split("/").filter(Boolean);
+  appState.ghPages = parts[0] === "elden-ring-weapon-calculator";
+  const shared = importSharedConfig();
+  return shared ? { ...appState, ...shared, attributes: { ...appState.attributes, ...shared.attributes } } : appState;
 }
 
-return appState;
-}
-
-/**
- * Store the state of the app in localstorage and the URL so it can be restored on future visits
- */
 function onAppStateChanged(appState: AppState) {
-  try {
-    localStorage.setItem("appState", JSON.stringify(appState));
-  } catch {
-    // Calculator remains usable when storage is blocked or full.
-  }
-}
-
-function updateUrl(regulationVersionName: RegulationVersionName, ghPages: boolean) {
-  return;
-  window.history.replaceState(
-    null,
-    "",
-    ghPages ? `/elden-ring-weapon-calculator/${regulationVersionName === "latest" ? "" : regulationVersionName}` : `/${regulationVersionName === "latest" ? "" : regulationVersionName}`,
-  );
+  writeSetting("appState", JSON.stringify(appState));
+  clearSharedConfig();
 }
 
 /**
@@ -154,29 +103,16 @@ export default function useAppState() {
 
   useEffect(() => {
     onAppStateChanged(appState);
-    updateUrl(appState.regulationVersionName, appState.ghPages);
   }, [appState]);
-
-  useEffect(() => {
-    function onPopState() {
-      updateUrl(appState.regulationVersionName, appState.ghPages);
-    }
-
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, [appState.regulationVersionName, appState.ghPages]);
 
   const changeHandlers = useMemo<Omit<UpdateAppState, keyof AppState>>(
     () => ({
-      setRegulationVersionName(regulationVersionName) {
-        setAppState((prevAppState) => ({ ...prevAppState, regulationVersionName }));
-      },
       setAttribute(attribute, value) {
         setAppState((prevAppState) => ({
           ...prevAppState,
           attributes: {
   ...prevAppState.attributes,
-  [attribute]: Math.max(minimumAttributes[attribute], value),
+  [attribute]: Number.isFinite(value) ? Math.max(minimumAttributes[attribute], Math.min(99, Math.trunc(value))) : prevAppState.attributes[attribute],
 },
         }));
       },

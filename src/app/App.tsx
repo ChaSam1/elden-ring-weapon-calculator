@@ -1,3 +1,4 @@
+import { normalizeNumericFilters, normalizePins, readSetting, readJSON, writeSetting } from "./settingsValidation.ts";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -25,7 +26,6 @@ import regulationVersions from "./regulationVersions.tsx";
 import useWeapons from "./useWeapons.ts";
 import useAppState from "./useAppState.ts";
 import AppBar from "./AppBar.tsx";
-import RegulationVersionPicker from "./RegulationVersionPicker.tsx";
 import WeaponTypePicker from "./WeaponTypePicker.tsx";
 import AffinityPicker from "./AffinityPicker.tsx";
 import Footer from "./Footer.tsx";
@@ -120,7 +120,6 @@ export default function App() {
     sortBy,
     reverse,
     selectedWeapons,
-    setRegulationVersionName,
     setAffinityIds,
     setWeaponTypes,
     setAttribute,
@@ -139,21 +138,21 @@ export default function App() {
     setSelectedWeapons,
   } = useAppState();
   const [showScalingEfficiency, setShowScalingEfficiency] = useState(() => {
-    try { return window.localStorage.getItem("err-scaling-efficiency-v1") !== "false"; }
+    try { return readSetting("err-scaling-efficiency-v1") !== "false"; }
     catch { return true; }
   });
   useEffect(() => {
-    try { window.localStorage.setItem("err-scaling-efficiency-v1", String(showScalingEfficiency)); }
+    try { writeSetting("err-scaling-efficiency-v1", String(showScalingEfficiency)); }
     catch { /* optional storage */ }
   }, [showScalingEfficiency]);
   const [showScalingTooltips, setShowScalingTooltips] = useState(() => {
     try {
-      const stored = window.localStorage.getItem("err-scaling-efficiency-tooltips-v1");
-      return (stored ?? window.localStorage.getItem("err-scaling-efficiency-v1")) !== "false";
+      const stored = readSetting("err-scaling-efficiency-tooltips-v1");
+      return (stored ?? readSetting("err-scaling-efficiency-v1")) !== "false";
     } catch { return true; }
   });
   useEffect(() => {
-    try { window.localStorage.setItem("err-scaling-efficiency-tooltips-v1", String(showScalingTooltips)); }
+    try { writeSetting("err-scaling-efficiency-tooltips-v1", String(showScalingTooltips)); }
     catch { /* optional storage */ }
   }, [showScalingTooltips]);
 
@@ -166,14 +165,16 @@ export default function App() {
 
   const regulationVersion = regulationVersions[regulationVersionName];
 
-  const [numericFilters,setNumericFilters]=useState<NumericFilters>(()=>readStored("err-numeric-filters-v1",{}));
+  const [backgroundCalculations, setBackgroundCalculations] = useState(() => readStored<boolean>("err-background-calculations-v1", false) === true);
+  useEffect(() => saveStored("err-background-calculations-v1", backgroundCalculations), [backgroundCalculations]);
+  const [numericFilters,setNumericFilters]=useState<NumericFilters>(()=>normalizeNumericFilters(readJSON("err-numeric-filters-v1")));
   const [secondarySort,setSecondarySort]=useState<SecondarySort|undefined>(loadSecondary);
   useEffect(()=>saveStored("err-secondary-sort-v1",secondarySort??null),[secondarySort]);
   useEffect(()=>saveStored("err-numeric-filters-v1",numericFilters),[numericFilters]);
   const [savedPins,setSavedPins]=useState<Record<string,string[]>>(()=>{
-    try {const p=JSON.parse(window.localStorage.getItem("err-pinned-weapons-v1")??"{}");return Object.fromEntries(Object.entries(p).filter(([,v])=>Array.isArray(v)&&v.every(x=>typeof x==="string"))) as Record<string,string[]>;} catch{return {};}
+    return normalizePins(readJSON("err-pinned-weapons-v1"), Object.keys(regulationVersions));
   });
-  useEffect(()=>{try{window.localStorage.setItem("err-pinned-weapons-v1",JSON.stringify(savedPins));}catch{/* optional */}},[savedPins]);
+  useEffect(()=>{try{writeSetting("err-pinned-weapons-v1",JSON.stringify(savedPins));}catch{/* optional */}},[savedPins]);
   const pinnedKeys=useMemo(()=>savedPins[regulationVersionName]??[],[savedPins,regulationVersionName]);
   const togglePin = useCallback((id: string) => {
     setSavedPins(prev => {
@@ -181,8 +182,8 @@ export default function App() {
       return { ...prev, [regulationVersionName]: current.includes(id) ? current.filter(x => x !== id) : [...current, id] };
     });
   }, [regulationVersionName]);
-  const { rowGroups, attackPowerTypes, weakRateTypes, spellScaling, total, allFilteredRows, pinnedRows } = useWeaponTableRows({
-    numericFilters, pinnedKeys, secondarySort,
+  const { rowGroups, attackPowerTypes, weakRateTypes, spellScaling, total, allFilteredRows, pinnedRows, calculating } = useWeaponTableRows({
+    numericFilters, pinnedKeys, secondarySort, backgroundCalculations,
     weapons,
     regulationVersion,
     offset,
@@ -204,10 +205,10 @@ export default function App() {
 
   const tablePlaceholder = useMemo(
     () =>
-      loading ? (
+      loading || calculating ? (
         <>
           <Typography variant="body1" align="center" sx={{ alignSelf: "end" }}>
-            Loading weapon data
+            {loading ? "Loading weapon data" : "Calculating weapon statistics…"}
           </Typography>
           <Box display="grid" sx={{ alignSelf: "start", justifyContent: "center" }}>
             <CircularProgress />
@@ -218,7 +219,7 @@ export default function App() {
           No weapons match your selections
         </Typography>
       ),
-    [loading],
+    [loading, calculating],
   );
 
   const tableFooter = useMemo(
@@ -275,11 +276,9 @@ export default function App() {
     );
   }
 
-  // The Convergence doesn't separate DLC content, so this option is only relevant to
-  // vanilla and Reforged
-  const showIncludeDLC = regulationVersionName === "latest" || regulationVersionName === "reforged";
-  const includeDLCWeaponTypes = includeDLC || !showIncludeDLC;
-  const showIncludeArcaneBonus = regulationVersionName === "reforged";
+  const showIncludeDLC = true;
+  const includeDLCWeaponTypes = includeDLC;
+  const showIncludeArcaneBonus = true;
 
   const weaponPickerOptions = useMemo(() => {
     const dedupedWeaponsByWeaponName = [
@@ -295,10 +294,6 @@ export default function App() {
 
   const drawerContent = (
     <>
-      <RegulationVersionPicker
-        regulationVersionName={regulationVersionName}
-        onRegulationVersionNameChanged={setRegulationVersionName}
-      />
       <MiscFilterPicker
         showIncludeDLC={showIncludeDLC}
         includeDLC={includeDLC}
@@ -401,6 +396,8 @@ export default function App() {
 
         <Box display="grid" sx={{ gap: 2 }}>
           <WeaponListSettings
+            backgroundCalculations={backgroundCalculations}
+            onBackgroundCalculationsChanged={setBackgroundCalculations}
             showScalingEfficiency={showScalingEfficiency}
             showScalingTooltips={showScalingTooltips}
             onShowScalingEfficiencyChanged={setShowScalingEfficiency}
