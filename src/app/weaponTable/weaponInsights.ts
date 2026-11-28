@@ -4,7 +4,15 @@ import type { WeaponTableRowData } from "./WeaponTable.tsx";
 export const insightAttributes = ["str", "dex", "int", "fai", "arc"] as const;
 export const totalAR = (r: WeaponAttackResult) => allDamageTypes.reduce<number>((sum, t) => sum + (r.attackPower[t] ?? 0), 0);
 export const baseAR = (r: WeaponAttackResult) => allDamageTypes.reduce<number>((sum, t) => sum + (r.baseAttackPower[t] ?? 0), 0);
-export const weaponKey = (w: Weapon) => JSON.stringify([w.weaponName, w.affinityId, w.variant ?? ""]);
+const weaponKeys = new WeakMap<Weapon, string>();
+export function weaponKey(w: Weapon): string {
+  let key = weaponKeys.get(w);
+  if (key === undefined) {
+    key = JSON.stringify([w.weaponName, w.affinityId, w.variant ?? ""]);
+    weaponKeys.set(w, key);
+  }
+  return key;
+}
 export const effectivePoise = ([w,r]: WeaponTableRowData) => w.poise * 10 * (r.attributeBonusMultipliers?.poise ?? 1);
 export const effectiveCrit = ([w,r]: WeaponTableRowData) => (100 + w.crit) * (r.attributeBonusMultipliers?.critical ?? 1);
 export const effectiveStamina = ([w,r]: WeaponTableRowData) => w.stamCost * (r.attributeBonusMultipliers?.staminaCost ?? 1);
@@ -48,12 +56,23 @@ export function matchesNumeric(row: WeaponTableRowData, f: NumericFilters) {
   const [w,r]=row;
   return (f.minAR === undefined || totalAR(r) >= f.minAR) && (f.maxWeight === undefined || w.weight <= f.maxWeight) && (f.minPoise === undefined || effectivePoise(row) >= f.minPoise) && (f.minCrit === undefined || effectiveCrit(row) >= f.minCrit) && (f.maxStamina === undefined || 100*effectiveStamina(row) <= f.maxStamina) && (f.minStatus === undefined || (f.statusType !== undefined ? (r.attackPower[f.statusType] ?? 0) : Math.max(0,...allStatusTypes.map(t=>r.attackPower[t]??0))) >= f.minStatus);
 }
+type ARProfilePoint = { level: number; ar: number; base: number };
+const profileCache = new WeakMap<WeaponAttackResult, Map<string, ARProfilePoint[]>>();
 export function getARProfile(r: WeaponAttackResult, attribute: Attribute, min: number) {
-  const points: {level:number; ar:number; base:number}[]=[];
+  let profiles = profileCache.get(r);
+  if (!profiles) {
+    profiles = new Map();
+    profileCache.set(r, profiles);
+  }
+  const key = `${attribute}:${min}`;
+  const cached = profiles.get(key);
+  if (cached) return cached;
+  const points: ARProfilePoint[]=[];
   for(let level=min;level<=99;level++) {
     const sample=r.evaluateWeaponScenario?.({[attribute]:level});
     if(sample) points.push({level,ar:totalAR(sample),base:baseAR(sample)});
   }
+  profiles.set(key, points);
   return points;
 }
 export function exportWeaponRows(rows: readonly WeaponTableRowData[]) {

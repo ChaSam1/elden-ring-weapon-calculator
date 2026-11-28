@@ -137,7 +137,7 @@ export function decodeRegulationData({
   weapons,
   scalingTiers,
   attributeBonuses,
-}: EncodedRegulationDataJson, regulationVersion: RegulationVersion): Weapon[] {
+}: EncodedRegulationDataJson, regulationVersion: Pick<RegulationVersion, "statusAdditionalCalcCorrectGraphId">): Weapon[] {
   const calcCorrectGraphsById = new Map(
     Object.entries(calcCorrectGraphs).map(([calcCorrectGraphId, calcCorrectGraph]) => [
       +calcCorrectGraphId,

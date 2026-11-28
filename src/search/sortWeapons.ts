@@ -135,7 +135,17 @@ export function sortWeapons(
 
     return () => "";
   };
-  const primary=getSortValueFor(sortBy), tie=secondary&&secondary.key!==sortBy?getSortValueFor(secondary.key):undefined;
-  const compare=(a:number|string,b:number|string)=>a===b?0:a>b?1:a<b?-1:0;
-  return [...rows].sort((a,b)=>compare(primary(a),primary(b))*(reverse?-1:1)||(tie?compare(tie(a),tie(b))*(secondary?.reverse?-1:1):0));
+  if (rows.length < 2) return [...rows];
+  const primary = getSortValueFor(sortBy);
+  const tie = secondary && secondary.key !== sortBy ? getSortValueFor(secondary.key) : undefined;
+  const compare = (a: number | string, b: number | string) => a === b ? 0 : a > b ? 1 : a < b ? -1 : 0;
+  // Compute primary keys once, and secondary keys only for rows that actually tie.
+  const decorated = rows.map(row => ({ row, primary: primary(row), secondary: undefined as number | string | undefined }));
+  return decorated.sort((a, b) => {
+    const order = compare(a.primary, b.primary) * (reverse ? -1 : 1);
+    if (order || !tie) return order;
+    a.secondary ??= tie(a.row);
+    b.secondary ??= tie(b.row);
+    return compare(a.secondary, b.secondary) * (secondary?.reverse ? -1 : 1);
+  }).map(entry => entry.row);
 }

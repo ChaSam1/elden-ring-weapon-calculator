@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { measureWork } from "../performanceMetrics.ts";
+import { memo, useMemo, useState } from "react";
 import { Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Typography, TextField, MenuItem } from "@mui/material";
 import { minimumAttributes, type Attribute } from "../../calculator/attributes.ts";
 import { allDamageTypes, allStatusTypes, type AttackPowerType } from "../../calculator/calculator.ts";
@@ -27,7 +28,8 @@ function WeaponAnalysis({row}:{row:WeaponTableRowData}) {
   const [w,r]=row;
   const [attribute,setAttribute]=useState<Attribute>("str"); const [mode,setMode]=useState("ar"); const [damageType,setDamageType]=useState("total");
   const min=minimumAttributes[attribute];
-  const profile=useMemo(()=>mode==="upgrade"?w.attack.map((_,level)=>{const sample=r.evaluateWeaponScenario?.({},level);return {level,ar:sample?totalAR(sample):0,base:sample?baseAR(sample):0};}):getARProfile(r,attribute,min),[w,r,attribute,min,mode]);
+  const isUpgrade = mode === "upgrade";
+  const profile=useMemo(()=>measureWork("analysis graph", () => isUpgrade?w.attack.map((_,level)=>{const sample=r.evaluateWeaponScenario?.({},level);return {level,ar:sample?totalAR(sample):0,base:sample?baseAR(sample):0};}):getARProfile(r,attribute,min)),[w,r,attribute,min,isUpgrade]);
   const points=mode==="marginal"?profile.slice(0,-1).map((p,i)=>({level:p.level,ar:profile[i+1].ar-p.ar,base:0})):profile;
   const level=mode==="upgrade"?r.upgradeLevel:r.getNextPointARGain?.(attribute)?.level??min;
   const caps=mode==="upgrade"?undefined:r.getScalingEfficiency?.(undefined,attribute);
@@ -60,16 +62,20 @@ function Compare({rows,onRemove}:{rows:readonly WeaponTableRowData[];onRemove:(i
   return <Box sx={{overflowX:"auto"}}><Box component="table" sx={{width:"100%",borderCollapse:"collapse","& td, & th":{p:1,borderBottom:1,borderColor:"divider",textAlign:"right"},"& td:first-of-type, & th:first-of-type":{textAlign:"left"}}}><thead><tr><th>Property</th>{rows.map(([w,r])=><th key={weaponKey(w)}>{w.name} +{r.upgradeLevel}<br/><Button size="small" onClick={()=>onRemove(weaponKey(w))}>Unpin</Button></th>)}</tr></thead><tbody>{comparisonMetrics.map(m=>{const values=rows.map(m.value);if(values.every(v=>!v)&&allStatusTypes.some(t=>damageTypeLabels.get(t)===m.label))return null;const valid=values.filter((v):v is number=>v!==undefined&&Number.isFinite(v));const best=(m.lower?Math.min:Math.max)(...valid);return <tr key={m.label}><td>{m.label}</td>{values.map((v,i)=><Box component="td" key={i} sx={{color:valid.length>1&&v===best&&valid.some(n=>n!==best)?"success.main":undefined}}>{fmt(v)}</Box>)}</tr>;})}</tbody></Box></Box>;
 }
 export interface InsightsToolsProps { rows:readonly WeaponTableRowData[]; allFilteredRows:readonly WeaponTableRowData[]; pinnedRows:readonly WeaponTableRowData[]; pinnedKeys:readonly string[]; onPin:(id:string)=>void; filters:NumericFilters; onFilters:(f:NumericFilters)=>void; }
-export function InsightsTools({rows,allFilteredRows,pinnedRows,pinnedKeys,onPin,filters,onFilters}:InsightsToolsProps) {
-  const [open,setOpen]=useState(false);const [tab,setTab]=useState("analysis");const [selected,setSelected]=useState("");const [search,setSearch]=useState("");
-  const choices=useMemo(()=>rows.filter(([w])=>w.name.toLowerCase().includes(search.toLowerCase())),[rows,search]);
-  const row=rows.find(([w])=>weaponKey(w)===selected)??pinnedRows.find(([w])=>weaponKey(w)===selected)??choices[0];
-  return <><Button size="small" variant="outlined" onClick={()=>setOpen(true)}>Weapon Tools{pinnedRows.length?` (${pinnedRows.length} pinned)`:""}</Button><Dialog open={open} onClose={()=>setOpen(false)} fullWidth maxWidth="md"><DialogTitle>Weapon Tools</DialogTitle><DialogContent dividers>
+export const InsightsDialog = memo(function InsightsDialog({rows,allFilteredRows,pinnedRows,pinnedKeys,onPin,filters,onFilters,open,onClose}:InsightsToolsProps & {open:boolean;onClose:()=>void}) {
+  const [tab,setTab]=useState("analysis");const [selected,setSelected]=useState("");const [search,setSearch]=useState("");
+  const choices=useMemo(()=>{
+    if (!open || (tab !== "analysis" && tab !== "compare")) return [];
+    const needle = search.toLowerCase();
+    return rows.filter(([w])=>w.name.toLowerCase().includes(needle));
+  },[open,tab,rows,search]);
+  const row=open && (tab === "analysis" || tab === "compare") ? (rows.find(([w])=>weaponKey(w)===selected)??pinnedRows.find(([w])=>weaponKey(w)===selected)??choices[0]) : undefined;
+  return <Dialog open={open} onClose={onClose} fullWidth maxWidth="md"><DialogTitle>Weapon Tools</DialogTitle>{open && <DialogContent dividers>
     <Box sx={{display:"flex",flexWrap:"wrap",gap:1,mb:2}}>{[["analysis","Analysis"],["compare","Compare / favourites"],["filters","Numeric filters"],["export","Export"]].map(([v,l])=><Button key={v} size="small" variant={tab===v?"contained":"outlined"} onClick={()=>setTab(v)}>{l}</Button>)}</Box>
     {(tab==="analysis"||tab==="compare")&&<Box sx={{display:"flex",gap:1,flexWrap:"wrap",mb:2}}><TextField size="small" label="Search displayed weapons" value={search} onChange={e=>setSearch(e.target.value)}/><TextField select size="small" label="Weapon" value={row?weaponKey(row[0]):""} onChange={e=>setSelected(e.target.value)} sx={{flex:1,minWidth:180}}>{[...new Map([...choices,...pinnedRows,...(row?[row]:[])].map(r=>[weaponKey(r[0]),r])).values()].map(([w,r])=><MenuItem key={weaponKey(w)} value={weaponKey(w)}>{w.name} +{r.upgradeLevel}</MenuItem>)}</TextField>{row&&<Button variant="outlined" size="small" onClick={()=>onPin(weaponKey(row[0]))}>{pinnedKeys.includes(weaponKey(row[0]))?"Unpin":"Pin"}</Button>}</Box>}
     {tab==="analysis"&&(row?<WeaponAnalysis row={row}/>:<Typography>No weapon available.</Typography>)}
     {tab==="compare"&&<Compare rows={pinnedRows} onRemove={onPin}/>}
     {tab==="filters"&&<Box sx={{display:"grid",gap:2}}><Typography variant="body2">Filters apply to all matching weapons before sorting and the display limit. Blank fields are disabled.</Typography>{([["minAR","Minimum AR"],["maxWeight","Maximum weight"],["minPoise","Minimum effective poise"],["minCrit","Minimum effective critical rating"],["maxStamina","Maximum effective stamina cost (%)"],["minStatus","Minimum status buildup"]] as const).map(([key,label])=><TextField key={key} size="small" type="number" label={label} value={filters[key]??""} onChange={e=>{const n=Number(e.target.value);onFilters({...filters,[key]:e.target.value===""||!Number.isFinite(n)?undefined:n});}}/>)}<TextField select size="small" label="Status type" value={filters.statusType===undefined?"any":String(filters.statusType)} onChange={e=>onFilters({...filters,statusType:e.target.value==="any"?undefined:Number(e.target.value) as AttackPowerType})}><MenuItem value="any">Any status</MenuItem>{allStatusTypes.map(t=><MenuItem key={t} value={String(t)}>{damageTypeLabels.get(t)??String(t)}</MenuItem>)}</TextField><Button onClick={()=>onFilters({})}>Clear filters</Button></Box>}
     {tab==="export"&&<Box sx={{display:"grid",gap:2}}><Typography>CSV export includes base and effective weapon statistics, damage types, statuses and next-point gains. Exports unrounded values.</Typography><Button variant="outlined" onClick={()=>exportWeaponRows(rows)} disabled={!rows.length}>Export displayed rows ({rows.length})</Button><Button variant="outlined" onClick={()=>exportWeaponRows(allFilteredRows)} disabled={!allFilteredRows.length}>Export all filtered rows ({allFilteredRows.length})</Button></Box>}
-  </DialogContent><DialogActions><Button onClick={()=>setOpen(false)}>Done</Button></DialogActions></Dialog></>;
-}
+  </DialogContent>}<DialogActions><Button onClick={onClose}>Done</Button></DialogActions></Dialog>;
+});

@@ -175,7 +175,12 @@ export default function App() {
   });
   useEffect(()=>{try{window.localStorage.setItem("err-pinned-weapons-v1",JSON.stringify(savedPins));}catch{/* optional */}},[savedPins]);
   const pinnedKeys=useMemo(()=>savedPins[regulationVersionName]??[],[savedPins,regulationVersionName]);
-  function togglePin(id:string){setSavedPins(prev=>{const current=prev[regulationVersionName]??[];return {...prev,[regulationVersionName]:current.includes(id)?current.filter(x=>x!==id):[...current,id]};});}
+  const togglePin = useCallback((id: string) => {
+    setSavedPins(prev => {
+      const current = prev[regulationVersionName] ?? [];
+      return { ...prev, [regulationVersionName]: current.includes(id) ? current.filter(x => x !== id) : [...current, id] };
+    });
+  }, [regulationVersionName]);
   const { rowGroups, attackPowerTypes, weakRateTypes, spellScaling, total, allFilteredRows, pinnedRows } = useWeaponTableRows({
     numericFilters, pinnedKeys, secondarySort,
     weapons,

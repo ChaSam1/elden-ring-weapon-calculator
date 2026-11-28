@@ -2,12 +2,12 @@ import type { WeaponTableColumnDef, WeaponTableColumnGroupDef, WeaponTableRowDat
 import type { SortBy } from "../../search/sortWeapons.ts";
 import { type AttackPowerType } from "../../calculator/calculator.ts";
 import { totalAR, effectivePoise, effectiveCrit, effectiveStamina, insightMetric, isInsightMetric } from "./weaponInsights.ts";
-export type LayoutPreferences={compact:boolean;stickyName:boolean;stickyHeaders:boolean;hideEmpty:boolean;highlight:boolean;order:string[];groupOrder:string[];frozen:string[]};
-export const defaultLayout:LayoutPreferences={compact:false,stickyName:false,stickyHeaders:false,hideEmpty:false,highlight:false,order:[],groupOrder:[],frozen:[]};
+export type LayoutPreferences={compact:boolean;virtualRows:boolean;stickyName:boolean;stickyHeaders:boolean;hideEmpty:boolean;highlight:boolean;order:string[];groupOrder:string[];frozen:string[]};
+export const defaultLayout:LayoutPreferences={compact:false,virtualRows:false,stickyName:false,stickyHeaders:false,hideEmpty:false,highlight:false,order:[],groupOrder:[],frozen:[]};
 export const layoutKey="err-table-layout-v1";
 export function readStored<T>(key:string,fallback:T):T {try {return JSON.parse(window.localStorage.getItem(key)??"null")??fallback;}catch{return fallback;}}
 export function saveStored(key:string,value:unknown){try{window.localStorage.setItem(key,JSON.stringify(value));}catch{/* optional */}}
-export function normalizeLayout(value:unknown):LayoutPreferences {const o=value&&typeof value==="object"?value as Record<string,unknown>:{};const arr=(k:string)=>Array.isArray(o[k])?(o[k] as unknown[]).filter((x):x is string=>typeof x==="string").slice(0,300):[];return {compact:o.compact===true,stickyName:o.stickyName===true,stickyHeaders:o.stickyHeaders===true,hideEmpty:o.hideEmpty===true,highlight:o.highlight===true,order:arr("order"),groupOrder:arr("groupOrder"),frozen:arr("frozen")};}
+export function normalizeLayout(value:unknown):LayoutPreferences {const o=value&&typeof value==="object"?value as Record<string,unknown>:{};const arr=(k:string)=>Array.isArray(o[k])?(o[k] as unknown[]).filter((x):x is string=>typeof x==="string").slice(0,300):[];return {compact:o.compact===true,virtualRows:o.virtualRows===true,stickyName:o.stickyName===true,stickyHeaders:o.stickyHeaders===true,hideEmpty:o.hideEmpty===true,highlight:o.highlight===true,order:arr("order"),groupOrder:arr("groupOrder"),frozen:arr("frozen")};}
 export const columnId=(g:WeaponTableColumnGroupDef,c:WeaponTableColumnDef)=>g.key+":"+c.key;
 export function orderByIds<T>(items:readonly T[],getId:(v:T)=>string,order:readonly string[]):T[]{const positions=new Map(order.map((v,i)=>[v,i]));return [...items].sort((a,b)=>(positions.get(getId(a))??Infinity)-(positions.get(getId(b))??Infinity)||0);}
 export function moveId(order:readonly string[],id:string,step:number){const list=[...order];const i=list.indexOf(id),j=i+step;if(i<0||j<0||j>=list.length)return list;[list[i],list[j]]=[list[j],list[i]];return list;}
@@ -20,6 +20,54 @@ export function applyFrozenGroups(groups:WeaponTableColumnGroupDef[],prefs:Layou
   return [...pinned,...remainder];
 }
 function metric(row:WeaponTableRowData,key:SortBy):{value:number|undefined;lower?:boolean}|undefined {const [w,r]=row;if(isInsightMetric(key))return{value:insightMetric(row,key)};switch(key){case "totalAttack":return{value:totalAR(r)};case "weight":return{value:w.weight,lower:true};case "poise":return{value:w.poise};case "effectivePoise":return{value:effectivePoise(row)};case "crit":return{value:w.crit};case "effectiveCrit":return{value:effectiveCrit(row)};case "stamCost":return{value:w.stamCost,lower:true};case "effectiveStamCost":return{value:effectiveStamina(row),lower:true};case "stamDmg":return{value:w.stamDmg};case "stability":return{value:r.stability};case "bowDist":return{value:w.bowDist<0?undefined:w.bowDist};default: {const m=key.match(/^(\d+)(Attack|GuardCutRate|SpellScaling)$/);if(m){const type=Number(m[1]) as AttackPowerType;return{value:m[2]==="Attack"?r.attackPower[type]??0:m[2]==="GuardCutRate"?r.guardCutRate[type]:r.spellScaling[type]};}return undefined;}}}
-export function affinityWinners(rows:readonly WeaponTableRowData[],columns:readonly WeaponTableColumnGroupDef[]):Map<WeaponTableRowData,Set<SortBy>> {const map=new Map<WeaponTableRowData,Set<SortBy>>(), families=new Map<string,WeaponTableRowData[]>();for(const row of rows){const w=row[0];const id=JSON.stringify([w.weaponName,w.weaponType,w.variant??""]);const family=families.get(id)??[];family.push(row);families.set(id,family);}const keys=[...new Set(columns.flatMap(g=>g.columns.flatMap(c=>c.sortBy?[c.sortBy]:[])))];for(const family of families.values()){if(new Set(family.map(r=>r[0].affinityId)).size<2)continue;for(const key of keys){const values=family.map(r=>metric(r,key));const valid=values.flatMap(v=>v?.value!==undefined&&Number.isFinite(v.value)?[v.value]:[]);if(valid.length<2)continue;const best=(values.find(v=>v)?.lower?Math.min:Math.max)(...valid);if(valid.every(n=>Math.abs(n-best)<1e-8))continue;family.forEach((row,i)=>{if(values[i]?.value!==undefined&&Math.abs(values[i]!.value!-best)<1e-8){const set=map.get(row)??new Set<SortBy>();set.add(key);map.set(row,set);}});}}return map;}
+const affinityFamilyKeys = new WeakMap<WeaponTableRowData[0], string>();
+function affinityFamilyKey(row: WeaponTableRowData): string {
+  const w = row[0];
+  let key = affinityFamilyKeys.get(w);
+  if (key === undefined) {
+    key = JSON.stringify([w.weaponName, w.weaponType, w.variant ?? ""]);
+    affinityFamilyKeys.set(w, key);
+  }
+  return key;
+}
+
+export function affinityWinners(
+  rows: readonly WeaponTableRowData[],
+  columns: readonly WeaponTableColumnGroupDef[],
+  displayedRows: readonly WeaponTableRowData[] = rows,
+): Map<WeaponTableRowData, Set<SortBy>> {
+  const map = new Map<WeaponTableRowData, Set<SortBy>>();
+  if (!displayedRows.length) return map;
+  const families = new Map<string, WeaponTableRowData[]>();
+  const displayed = new Set(displayedRows);
+  const wanted = new Set(displayedRows.map(affinityFamilyKey));
+  // Include all filtered affinities of visible families, including off-page rivals.
+  for (const row of rows) {
+    const id = affinityFamilyKey(row);
+    if (!wanted.has(id)) continue;
+    const family = families.get(id) ?? [];
+    family.push(row);
+    families.set(id, family);
+  }
+  const keys = [...new Set(columns.flatMap(g => g.columns.flatMap(c => c.sortBy ? [c.sortBy] : [])))];
+  for (const family of families.values()) {
+    if (new Set(family.map(r => r[0].affinityId)).size < 2) continue;
+    for (const key of keys) {
+      const values = family.map(r => metric(r, key));
+      const valid = values.flatMap(v => v?.value !== undefined && Number.isFinite(v.value) ? [v.value] : []);
+      if (valid.length < 2) continue;
+      const best = (values.find(v => v)?.lower ? Math.min : Math.max)(...valid);
+      if (valid.every(n => Math.abs(n - best) < 1e-8)) continue;
+      family.forEach((row, i) => {
+        if (displayed.has(row) && values[i]?.value !== undefined && Math.abs(values[i]!.value! - best) < 1e-8) {
+          const set = map.get(row) ?? new Set<SortBy>();
+          set.add(key);
+          map.set(row, set);
+        }
+      });
+    }
+  }
+  return map;
+}
 export type SecondarySort={key:SortBy;reverse:boolean};
 export function loadSecondary():SecondarySort|undefined {const s=readStored<unknown>("err-secondary-sort-v1",null);if(!s||typeof s!=="object")return;const o=s as Record<string,unknown>;return typeof o.key==="string"&&o.key.length<80?{key:o.key as SortBy,reverse:o.reverse===true}:undefined;}

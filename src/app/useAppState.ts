@@ -127,7 +127,11 @@ return appState;
  * Store the state of the app in localstorage and the URL so it can be restored on future visits
  */
 function onAppStateChanged(appState: AppState) {
-  localStorage.setItem("appState", JSON.stringify(appState));
+  try {
+    localStorage.setItem("appState", JSON.stringify(appState));
+  } catch {
+    // Calculator remains usable when storage is blocked or full.
+  }
 }
 
 function updateUrl(regulationVersionName: RegulationVersionName, ghPages: boolean) {
