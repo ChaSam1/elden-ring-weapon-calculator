@@ -310,9 +310,11 @@ const totalSplitAttackPowerColumn: WeaponTableColumnDef = {
       Total
     </Typography>
   ),
-  render([, { attackPower, ineffectiveAttackPowerTypes }]) {
+  render([, result]) {
+    const { attackPower, ineffectiveAttackPowerTypes } = result;
     return (
       <AttackPowerRenderer
+        efficiency={result.remainingAttributePoints === undefined ? undefined : () => result.getScalingEfficiency?.()}
         value={getTotalDamageAttackPower(attackPower)}
         ineffective={ineffectiveAttackPowerTypes.some((attackPowerType) =>
           allDamageTypes.includes(attackPowerType),
@@ -330,9 +332,11 @@ const totalAttackPowerColumn: WeaponTableColumnDef = {
       Attack Power
     </Typography>
   ),
-  render([, { attackPower, ineffectiveAttackPowerTypes }]) {
+  render([, result]) {
+    const { attackPower, ineffectiveAttackPowerTypes } = result;
     return (
       <AttackPowerRenderer
+        efficiency={result.remainingAttributePoints === undefined ? undefined : () => result.getScalingEfficiency?.()}
         value={getTotalDamageAttackPower(attackPower)}
         ineffective={ineffectiveAttackPowerTypes.some((attackPowerType) =>
           allDamageTypes.includes(attackPowerType),
@@ -676,11 +680,12 @@ const nextPointARColumns: WeaponTableColumnDef[] = allAttributes.map(attribute =
     if (!info) return <>—</>;
     const signed = (value: number, decimals: number) =>
       (value > 0 ? "+" : "") + value.toFixed(decimals);
+    const budgetNote = result.remainingAttributePoints === 0 ? "\nNo remaining budget points; gain is hypothetical if a point is freed." : "";
     const title = info.atLimit ? "Attribute is already at 99." :
       `${getAttributeLabel(attribute)} ${info.level} → ${info.level + 1}\n` +
       `Unrounded total AR gain: ${signed(info.gain, 4)}\n` +
       `Displayed total AR gain: ${signed(info.displayedGain, 0)}` +
-      (info.requirementMet ? "\nMeets a previously unmet weapon requirement; gain may include removal of a penalty." : "");
+      (info.requirementMet ? "\nMeets a previously unmet weapon requirement; gain may include removal of a penalty." : "") + budgetNote;
     return (
       <span title={title} style={{ fontVariantNumeric: "tabular-nums" }}>
         {info.atLimit ? "—" : signed(info.gain, 2)}

@@ -1,3 +1,4 @@
+import { normalizeInvestment } from "../calculator/attributeInvestment.ts";
 import { allAttributes, minimumAttributes, type Attributes } from "../calculator/attributes.ts";
 import { WeaponType } from "../calculator/weaponTypes.ts";
 import { allAttackPowerTypes, allStatusTypes } from "../calculator/attackPowerTypes.ts";
@@ -90,6 +91,7 @@ export function normalizeAppPatch(value: unknown, versions: readonly string[], a
   // Read only known fields. Never merge arbitrary keys or trust type assertions on JSON.
   const next: { -readonly [K in keyof AppPatch]: AppPatch[K] } = {};
   if (typeof o.regulationVersionName === "string" && versions.includes(o.regulationVersionName)) next.regulationVersionName = o.regulationVersionName as AppState["regulationVersionName"];
+  if (record(o.attributeInvestment)) next.attributeInvestment = normalizeInvestment(o.attributeInvestment);
   const attrs = record(o.attributes);
   if (attrs) {
     const values: Partial<Attributes> = {};

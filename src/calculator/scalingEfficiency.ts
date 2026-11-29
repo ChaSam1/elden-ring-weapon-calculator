@@ -102,6 +102,24 @@ export function analyzeScalingProfile(profile: Profile, level: number): Analysis
   };
 }
 
+// Compare short affordable investment paths, not an all-stats-99 projection.
+// The best prefix average within five points handles short rounding/curve plateaus.
+export function affordableScaling(values: readonly number[], level: number, remaining: number) {
+  const end = Math.min(MAX, level + Math.max(0, Math.trunc(remaining)));
+  let rate = 0, potential = 0;
+  for (let s = level + 1; s <= end; s++) {
+    const gain = values[s] - values[level];
+    if (!Number.isFinite(gain)) continue;
+    potential = Math.max(potential, gain);
+    if (s - level <= WINDOW) rate = Math.max(rate, gain / (s - level));
+  }
+  return { rate, potential, end };
+}
+export function affordableStage(rate: number, best: number): EfficiencyStage {
+  if (rate <= EPS || best <= EPS) return "capped";
+  const ratio = rate / best;
+  return ratio <= .4 ? "severe" : ratio <= .75 ? "diminishing" : "efficient";
+}
 interface Options {
   weapon: Weapon;
   attributes: Attributes;
@@ -111,10 +129,11 @@ interface Options {
   effectiveStrength: (level: number) => number;
   evaluate: (attributes: Attributes) => Partial<Record<AttackPowerType, number>>;
   metric?: "ar" | "spell";
+  remainingAttributePoints?: number;
 }
 export function makeScalingEfficiency(options: Options) {
   const { weapon, attributes, upgradeLevel, ineffectiveAttackPowerTypes,
-    requirementStrength, effectiveStrength, evaluate, metric = "ar" } = options;
+    requirementStrength, effectiveStrength, evaluate, metric = "ar", remainingAttributePoints } = options;
   const spell = metric === "spell";
   const unit = spell ? "spell scaling" : "AR";
   const profiles = new Map<string, Profile | undefined>();
@@ -172,7 +191,10 @@ export function makeScalingEfficiency(options: Options) {
     profiles.set(key, profile);
     return profile;
   }
+  const totals = new Map<Attribute, Profile | undefined>();
   function getTotalProfile(attribute: Attribute): Profile | undefined {
+    if (totals.has(attribute)) return totals.get(attribute);
+    totals.set(attribute, undefined);
     const list = allDamageTypes.map(type => getProfile(type, attribute))
       .filter((p): p is Profile => p !== undefined);
     if (!list.length) return;
@@ -184,7 +206,9 @@ export function makeScalingEfficiency(options: Options) {
     for (let s = min; s <= MAX; s++) {
       displayed[s] = list.reduce((n, p) => n + p.displayed[s], 0);
     }
-    return { values, displayed, min };
+    const totalProfile = { values, displayed, min };
+    totals.set(attribute, totalProfile);
+    return totalProfile;
   }
   function describe(attribute: Attribute, a: Analysis): string {
     const sign = (v: number) => (v >= 0 ? '+' : '') + v.toFixed(2);
@@ -198,6 +222,26 @@ export function makeScalingEfficiency(options: Options) {
       '\nPractical hard cap: ' + a.practical + (a.practical === a.hard ? ' (no earlier practical cap)' : '') +
       '\nMathematical hard cap: ' + a.hard + (a.hard === MAX ? ' (stat limit)' : '');
   }
+  const rankCache = new Map<string, { rates: Map<Attribute, number>; bestRate: number }>();
+  function getBudgetRanks(type?: AttackPowerType) {
+    const key = spell ? String(type) : "total AR";
+    const cached = rankCache.get(key);
+    if (cached) return cached;
+    const rates = new Map<Attribute, number>();
+    let bestRate = 0;
+    if (remainingAttributePoints !== undefined && remainingAttributePoints > 0) {
+      for (const a of allAttributes) {
+        const rankProfile = spell && type !== undefined ? getProfile(type, a) : getTotalProfile(a);
+        if (!rankProfile) continue;
+        const rate = affordableScaling(rankProfile.values, attributes[a], remainingAttributePoints).rate;
+        rates.set(a, rate);
+        bestRate = Math.max(bestRate, rate);
+      }
+    }
+    const result = { rates, bestRate };
+    rankCache.set(key, result);
+    return result;
+  }
   // Lazy per-result cache; never run a full analysis for hidden columns.
   return (type?: AttackPowerType, attribute?: Attribute): ScalingEfficiencyDisplay | undefined => {
     const key = String(type) + ':' + String(attribute);
@@ -206,25 +250,41 @@ export function makeScalingEfficiency(options: Options) {
     if (spell && (type === undefined || !(weapon.sorceryTool || weapon.incantationTool))) return;
     if (type !== undefined && (!allDamageTypes.includes(type) || ineffectiveAttackPowerTypes.includes(type))) return;
     if (type === undefined && ineffectiveAttackPowerTypes.some(t => allDamageTypes.includes(t))) return;
-    const analyses: { attribute: Attribute; analysis: Analysis }[] = [];
+    const analyses: { attribute: Attribute; analysis: Analysis; budget?: ReturnType<typeof affordableScaling>; rankRate?: number }[] = [];
+    // AR grades and components rank their contributing stats by whole-weapon AR;
+    // spells rank stats by the actual selected spell scaling multiplier.
+    const { rates: rankRates, bestRate } = getBudgetRanks(type);
     for (const a of attribute ? [attribute] : allAttributes) {
       const profile = type === undefined ? getTotalProfile(a) : getProfile(type, a);
       if (!profile) continue;
       const analysis = analyzeScalingProfile(profile, attributes[a]);
-      if (analysis) analyses.push({ attribute: a, analysis });
+      if (analysis) {
+        if (remainingAttributePoints === undefined) analyses.push({ attribute: a, analysis });
+        else {
+          const budget = affordableScaling(profile.values, attributes[a], remainingAttributePoints);
+          const rankRate = budget.rate > EPS ? rankRates.get(a) ?? budget.rate : 0;
+          analyses.push({ attribute: a, analysis, budget, rankRate });
+        }
+      }
     }
     if (!analyses.length) return;
     // A mixed damage cell is grey only if every contributing stat is capped.
     // Among the remaining stats retain the original next-AR ranking.
-    analyses.sort((a,b) => Number(a.analysis.stage === "capped") - Number(b.analysis.stage === "capped") ||
+    if (remainingAttributePoints !== undefined) analyses.sort((a,b) => (b.rankRate ?? 0) - (a.rankRate ?? 0));
+    else analyses.sort((a,b) => Number(a.analysis.stage === "capped") - Number(b.analysis.stage === "capped") ||
       b.analysis.next - a.analysis.next || b.analysis.remaining - a.analysis.remaining);
     const best = analyses[0];
     let cachedTitle: string | undefined;
     const result = {
-      stage: best.analysis.stage,
+      stage: remainingAttributePoints === undefined ? best.analysis.stage : affordableStage(best.rankRate ?? 0, bestRate),
       get title() {
         return cachedTitle ??= (attribute && !spell ? 'Total weapon AR' : (spell ? 'This spell scaling type' : 'This damage type') +
-        (analyses.length > 1 ? ' — colour follows best uncapped stat (if any): ' + best.attribute.toUpperCase() : '')) +
+        (analyses.length > 1 ? (remainingAttributePoints === undefined ? ' — colour follows best uncapped stat (if any): ' : ' — best affordable contributing stat (if any): ') + best.attribute.toUpperCase() : '')) +
+        (remainingAttributePoints === undefined ? '' : '\n\nBudget mode — ' + remainingAttributePoints + ' point(s) available.' +
+          '\n' + (remainingAttributePoints === 0 ? 'No affordable investment. Grey is budget exhaustion, not necessarily a hard cap.' :
+            'Colour ranks the best affordable 1–5 point average against the strongest attribute for ' + (spell ? 'this spell scaling type' : 'total weapon AR') + '. Green >75%, yellow >40%, orange >0%; grey = no positive short-window gain.') +
+          '\n' + analyses.map(a => a.attribute.toUpperCase() + ': affordable average ' + (a.budget?.rate ?? 0).toFixed(2) + ' ' + unit + '/point; ranking rate ' + (a.rankRate ?? 0).toFixed(2) + ' ' + (spell ? 'spell scaling' : 'total AR') + '/point; single-stat affordable gain up to +' + (a.budget?.potential ?? 0).toFixed(2) + ' (through effective ' + a.budget?.end + ').').join('\n') +
+          '\nEach estimate spends the same shared pool separately; do not add them together. Not a globally optimal allocation. Unrestricted cap reference below:') +
         '\n\n' + analyses.map(a => describe(a.attribute, a.analysis)).join('\n\n') +
         '\n\nSoft caps: sustained 5-point unrounded ' + unit + ' gains (75% / 40% of prior peak).' +
         '\nPractical hard cap: no later full 5-point window averages at least 1 marginal ' + unit + ' per point (before rounding; displayed gains shown separately).';

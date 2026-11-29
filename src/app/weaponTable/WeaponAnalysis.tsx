@@ -44,6 +44,7 @@ export function WeaponAnalysis({row}:{row:WeaponTableRowData}) {
   const residual=scaling-contribution.reduce<number>((a,b)=>a+b,0);
   return <Box sx={{display:"grid",gap:2}}>
     <Typography variant="h6">{w.name} +{r.upgradeLevel}</Typography>
+    {r.remainingAttributePoints !== undefined && <Typography variant="caption" color="text.secondary">Budget: {r.remainingAttributePoints} points left. Graphs and all-stats-99 metrics are unrestricted theoretical references; joint budget and transfer guidance is shown in scaling tooltips.</Typography>}
     <Box sx={{display:"flex",flexWrap:"wrap",gap:1}}>
       <TextField select size="small" label="Graph" title={help("Choose total AR, marginal next-point AR or upgrade progression.")} value={mode} onChange={e=>setMode(e.target.value)} sx={{minWidth:170}}>{[["ar","Total AR"],["marginal","Next-point AR"],["upgrade","Upgrade progression"]].map(([v,l])=><MenuItem key={v} value={v}>{l}</MenuItem>)}</TextField>
       {mode!=="upgrade"&&<TextField select size="small" label="Attribute" title={help("Vary this attribute while keeping other attributes fixed.")} value={attribute} onChange={e=>setAttribute(e.target.value as Attribute)}>{insightAttributes.map(a=><MenuItem key={a} value={a}>{a.toUpperCase()}</MenuItem>)}</TextField>}

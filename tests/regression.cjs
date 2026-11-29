@@ -68,6 +68,46 @@ assert.equal(profile.length, 92);
 assert.equal(profile, insights.getARProfile(rows[10][1], 'str', 8));
 console.log('PASS: 150 decoded weapons, 150 core/hydrated results, 75 attribute pairs (marginal gains and caps), baseline, sorting, filters and graph cache.');
 
+// Offensive point budgets and Grafted Rune bonuses.
+const inv = load('src/calculator/attributeInvestment.ts');
+const eff = load('src/calculator/scalingEfficiency.ts');
+const investment = inv.normalizeInvestment({budget: 20, graftedRunesEnabled: true, graftedRunes:{str:4,dex:8,int:-2,fai:2.8,arc:'4'}});
+assert.deepEqual(investment.graftedRunes,{str:4,dex:4,int:0,fai:2,arc:0});
+const invested = {...calc.minimumAttributes,str:18,dex:15};
+assert.equal(inv.spentAttributePoints(invested),15);
+assert.equal(inv.spentAttributePoints(invested,investment),7);
+assert.equal(inv.availableAttributePoints(invested,investment),13);
+assert.equal(inv.maxInvestedAttribute(invested,investment,'str'),31);
+assert.equal(inv.maxInvestedAttribute(invested,{...investment,budget:5},'str'),18);
+assert.equal(inv.availableAttributePoints(invested,{...investment,budget:5}),0);
+assert.equal(inv.availableAttributePoints(invested,inv.normalizeInvestment(null)),undefined);
+assert.deepEqual(inv.investmentMinimums(investment),{str:12,dex:14,int:7,fai:8,arc:6});
+assert.equal(inv.spentAttributePoints(inv.investmentMinimums(investment),investment),0);
+assert.deepEqual(inv.investmentMinimums({...investment,graftedRunesEnabled:false}),calc.minimumAttributes);
+const linear = Array.from({length:100},(_,n)=>n*2);
+assert.deepEqual(eff.affordableScaling(linear,40,3),{rate:2,potential:6,end:43});
+assert.deepEqual(eff.affordableScaling(linear,98,10),{rate:2,potential:2,end:99});
+assert.deepEqual(eff.affordableScaling(linear,40,0),{rate:0,potential:0,end:40});
+assert.equal(eff.affordableStage(2,2),'efficient'); assert.equal(eff.affordableStage(1.5,2),'diminishing');
+assert.equal(eff.affordableStage(.8,2),'severe'); assert.equal(eff.affordableStage(0,2),'capped');
+const investmentWeapon = weapons[10];
+const investmentScenario = {attributes:{str:50,dex:50,int:50,fai:50,arc:50},investedAttributes:{str:46,dex:48,int:50,fai:50,arc:50},remainingAttributePoints:3,regularUpgradeLevel:10,specialUpgradeLevel:4,maxSpecialUpgradeLevel:10,twoHanding:false,disableTwoHandingAttackPowerBonus:true,includeArcaneBonus:false};
+const invOpts = batch.attackOptions(investmentWeapon,investmentScenario);
+const invSync = calc.default(invOpts), invHydrated = calc.attachWeaponAnalysis(invOpts,structuredClone(batch.calculateCoreAttack(investmentWeapon,investmentScenario)));
+assert.deepEqual(plain(invSync),plain(invHydrated));
+const unrestricted = calc.default({...invOpts,remainingAttributePoints:undefined});
+assert.deepEqual(invSync.attackPower,unrestricted.attackPower);
+assert.deepEqual(invSync.spellScaling,unrestricted.spellScaling);
+const exhausted = calc.default({...invOpts,remainingAttributePoints:0});
+let testedBudget = 0;
+for (const a of calc.allAttributes) {
+  const actual=invSync.getScalingEfficiency(undefined,a);
+  assert.deepEqual(actual,invHydrated.getScalingEfficiency(undefined,a));
+  if(actual) { testedBudget++; assert.match(actual.title,/3 point\(s\) available/); assert.match(exhausted.getScalingEfficiency(undefined,a).title,/0 point\(s\) available/); assert.match(exhausted.getScalingEfficiency(undefined,a).title,/transfers are checked/); }
+}
+assert(testedBudget>0);
+console.log('PASS: point-budget limits, free rune bonuses, effective stat cap, affordable scaling and core/hydrated equivalence.');
+
 // Spell efficiency must use the spell multiplier, not melee base AR.
 const magic = calc.AttackPowerType.MAGIC, holy = calc.AttackPowerType.HOLY;
 const curve = Array.from({length: 150}, (_, i) => Math.min(i, 40) * .02 + Math.max(0, Math.min(i, 60) - 40) * .008);
@@ -109,8 +149,27 @@ const hydratedSpell = calc.attachWeaponAnalysis(spellOptions, structuredClone(co
 assert.deepEqual(plain(hydratedSpell), plain(early));
 assert.deepEqual(hydratedSpell.getSpellScalingEfficiency(magic), early.getSpellScalingEfficiency(magic));
 console.log('PASS: spell scaling cap stages, zero melee base, hybrid scaling, unmet requirements, influence, rounding and core/hydrated equivalence.');
+const budgetSpell = calc.default({...spellOptions,remainingAttributePoints:2});
+assert.equal(budgetSpell.getSpellScalingEfficiency(holy).stage,'efficient');
+assert.match(budgetSpell.getSpellScalingEfficiency(holy).title,/2 point\(s\) available/);
+assert.match(budgetSpell.getSpellScalingEfficiency(holy).title,/Best overall plan found/);
+const noBudgetSpell = calc.default({...spellOptions,remainingAttributePoints:0});
+assert.notEqual(noBudgetSpell.getSpellScalingEfficiency(holy).stage,'capped');
+assert.deepEqual(noBudgetSpell.spellScaling,early.spellScaling);
+const spellBudgetHydrated=calc.attachWeaponAnalysis({...spellOptions,remainingAttributePoints:2},structuredClone(calc.default({...spellOptions,remainingAttributePoints:2,skipScalingEfficiency:true})));
+assert.deepEqual(spellBudgetHydrated.getSpellScalingEfficiency(holy),budgetSpell.getSpellScalingEfficiency(holy));
+const uneven = {...caster, attack:[{[magic]:100,[holy]:100}], attributeScaling:[{int:1,fai:.1}], attackElementCorrect:{[magic]:{int:true},[holy]:{fai:true}}};
+const unevenBudget=calc.default({...spellOptions,weapon:uneven,remainingAttributePoints:3});
+assert.equal(unevenBudget.getScalingEfficiency(undefined,'int').stage,'efficient');
+assert.equal(unevenBudget.getScalingEfficiency(undefined,'fai').stage,'severe');
+assert.equal(unevenBudget.getScalingEfficiency(holy).stage,'severe');
+const adjusted = calc.default({...spellOptions,attributes:{...spellOptions.attributes,int:24}});
+assert(adjusted.spellScaling[magic] > early.spellScaling[magic]);
+assert.deepEqual(invSync.attributeBonusMultipliers, calc.default({...invOpts,attributes:invOpts.investedAttributes}).attributeBonusMultipliers);
+console.log('PASS: budget-aware hybrid spell scaling and relative AR ranking; invested passive attributes preserved.');
 
 const settings = load('src/app/settingsValidation.ts');
+assert.deepEqual(settings.normalizeAppPatch({attributeInvestment:investment},['reforged'],new Set([0])).attributeInvestment,investment);
 assert.deepEqual(settings.normalizeAppPatch({attributes:{str:-1,dex:101},sortBy:'invalid',upgradeLevel:100,regulationVersionName:'no'}, ['reforged'], new Set([0])), {attributes:{str:8,dex:99},upgradeLevel:25});
 assert.deepEqual(settings.normalizeNumericFilters({minAR:-1,maxWeight:0,minCrit:120,maxStamina:'10'}), {maxWeight:0,minCrit:120});
 assert.deepEqual(settings.normalizePresets(JSON.parse('{"__proto__":{"hidden":[],"layout":{}},"valid":{"hidden":["x","x"],"layout":{"compact":true}}}')), {valid:{hidden:['x'],layout:settings.normalizeLayoutSettings({compact:true})}});
@@ -222,3 +281,232 @@ assert.equal(wiki("Fire Knight's Longsword", "Heavy Fire Knight's Longsword", 1,
 assert.equal(wiki("Nox Ritual Dagger", "Heavy Nox Ritual Dagger", 1, "https://err.fandom.com/wiki/Special:Search?query=old"), "https://err.fandom.com/wiki/Nox_Ritual_Dagger");
 assert.equal(wiki("Stoneshield Claws", "Heavy Stoneshield Claws", 1, "https://err.fandom.com/wiki/Special:Search?query=old"), "https://err.fandom.com/wiki/Stoneshield_Claws");
 console.log("PASS: six maintainer-supplied direct wiki articles and affinity routing.");
+
+// Whole-weapon priority and joint budget guidance: all candidate evaluations use
+// the real core calculator, not a sum of independent stat-cap estimates.
+const joint = load('src/calculator/jointInvestment.ts');
+assert.equal(inv.normalizeInvestment({priority:'bad'}).priority,'equal');
+assert.equal(inv.normalizeInvestment({priority:'spell'}).priority,'spell');
+assert.equal(joint.availablePriority('spell',true,false),'equal');
+assert.equal(joint.availablePriority('ar',false,true),'equal');
+assert.equal(joint.availablePriority('spell',true,true),'spell');
+const phys = calc.AttackPowerType.PHYSICAL;
+const flatLinear = Array.from({length:150},(_,i)=>i*.02);
+const hybridWeapon = {...caster, incantationTool:false, requirements:{}, attack:[{[phys]:100}],
+  attributeScaling:[{str:1,int:1}], attackElementCorrect:{[phys]:{str:true},[magic]:{int:true}},
+  calcCorrectGraphs:{...caster.calcCorrectGraphs,[phys]:flatLinear,[magic]:flatLinear}};
+const hybridOpts = {...spellOptions,weapon:hybridWeapon,remainingAttributePoints:0};
+const arPriority = calc.default({...hybridOpts,investmentPriority:'ar'});
+const spellPriority = calc.default({...hybridOpts,investmentPriority:'spell'});
+const equalPriority = calc.default(hybridOpts);
+assert.deepEqual(arPriority.attackPower,spellPriority.attackPower);
+assert.deepEqual(arPriority.spellScaling,equalPriority.spellScaling);
+assert.equal(arPriority.getScalingEfficiency(undefined,'str').stage,'efficient');
+assert.equal(spellPriority.getScalingEfficiency(undefined,'int').stage,'efficient');
+assert.match(arPriority.getScalingEfficiency(undefined,'str').title,/Best overall plan found:\nSTR 20 → 2[1-5]/);
+assert.match(spellPriority.getSpellScalingEfficiency(magic).title,/Best overall plan found:[\s\S]*INT 20 → 2[1-5]/);
+assert.match(equalPriority.getScalingEfficiency(undefined,'int').title,/Equal priority/);
+assert.equal(arPriority.getScalingEfficiency(undefined,'str').stage,'efficient');
+assert.match(arPriority.getScalingEfficiency().title,/0 new point\(s\)/);
+assert.deepEqual(joint.objectiveAvailability(hybridWeapon,equalPriority),{ar:true,spell:true});
+const onlySpell = {...hybridWeapon,attack:[{}]};
+const onlyAR = {...hybridWeapon,sorceryTool:false};
+assert.deepEqual(joint.objectiveAvailability(onlySpell,calc.default({...hybridOpts,weapon:onlySpell})),{ar:false,spell:true});
+assert.deepEqual(joint.objectiveAvailability(onlyAR,calc.default({...hybridOpts,weapon:onlyAR})),{ar:true,spell:false});
+assert.match(calc.default({...hybridOpts,weapon:onlySpell,investmentPriority:'ar'}).getSpellScalingEfficiency(magic).title,/^Spell scaling priority/);
+assert.match(calc.default({...hybridOpts,weapon:onlyAR,investmentPriority:'spell'}).getScalingEfficiency().title,/^AR priority/);
+const over = calc.default({...hybridOpts,investmentOverBudget:true});
+assert.equal(over.getScalingEfficiency(undefined,'str').stage,'capped');
+assert.match(over.getScalingEfficiency(undefined,'str').title,/exceeds budget/);
+const pairWeapon = {...hybridWeapon,sorceryTool:false,requirements:{str:21,int:21},attributeScaling:[{str:1,int:1}],attackElementCorrect:{[phys]:{str:true,int:true}}};
+const pairedBase = {...calc.minimumAttributes,str:20,int:20};
+const pairResult = calc.default({...hybridOpts,weapon:pairWeapon,attributes:pairedBase,remainingAttributePoints:2});
+assert.match(pairResult.getScalingEfficiency(undefined,'str').title,/STR 20 → 21, INT 20 → 2[1-5]/);
+assert.match(pairResult.getScalingEfficiency(undefined,'int').title,/2 new point\(s\)/);
+// An entered 99 is already the total; runes cannot maintain a 99 requirement after a transfer.
+const runeInvested = {...calc.minimumAttributes,str:99};
+const runeBonuses = {...Object.fromEntries(calc.allAttributes.map(a=>[a,0])),str:4};
+const runeWeapon = {...hybridWeapon,sorceryTool:false,requirements:{str:99},attributeScaling:[{dex:1}],attackElementCorrect:{[phys]:{dex:true}}};
+const runeResult = calc.default({...hybridOpts,weapon:runeWeapon,attributes:runeInvested,investedAttributes:runeInvested,runeBonuses,remainingAttributePoints:0});
+assert.equal(runeResult.getScalingEfficiency(undefined,'dex').stage,'capped');
+assert.doesNotMatch(runeResult.getScalingEfficiency(undefined,'dex').title,/STR 99 →/);
+const jointCore=calc.default({...hybridOpts,investmentPriority:'spell',skipScalingEfficiency:true});
+const jointHydrated=calc.attachWeaponAnalysis({...hybridOpts,investmentPriority:'spell'},structuredClone(jointCore));
+assert.deepEqual(jointHydrated.getSpellScalingEfficiency(magic),spellPriority.getSpellScalingEfficiency(magic));
+assert.deepEqual(jointHydrated.getScalingEfficiency(undefined,'int'),spellPriority.getScalingEfficiency(undefined,'int'));
+console.log('PASS: joint allocations, priority selection, zero-budget transfers, combined requirements, rune caps, over-budget handling and hydration.');
+// Runes are a hypothetical forecast, never a modifier of ordinary weapon results.
+const forecastRunes = {str:4,dex:0,int:3,fai:0,arc:0};
+const forecastOpts = {...hybridOpts, runeBonuses:forecastRunes};
+const forecast = calc.default(forecastOpts);
+const noForecast = calc.default(hybridOpts);
+assert.deepEqual(plain(forecast),plain(noForecast));
+for (const a of calc.allAttributes) assert.deepEqual(forecast.getNextPointARGain(a),noForecast.getNextPointARGain(a));
+assert.deepEqual(plain(forecast.evaluateWeaponScenario({int:40},0,true)),plain(noForecast.evaluateWeaponScenario({int:40},0,true)));
+const forecastScenario = {...investmentScenario,attributes:hybridOpts.attributes,investedAttributes:hybridOpts.attributes,remainingAttributePoints:0,runeBonuses:forecastRunes};
+const forecastBatchOptions = batch.attackOptions(hybridWeapon,forecastScenario);
+const forecastBatch = calc.default(forecastBatchOptions);
+const forecastCore = batch.calculateCoreAttack(hybridWeapon,forecastScenario);
+assert.deepEqual(forecastCore,batch.calculateCoreAttack(hybridWeapon,{...forecastScenario,runeBonuses:undefined}));
+const forecastHydrated = calc.attachWeaponAnalysis(forecastBatchOptions,structuredClone(forecastCore));
+assert.deepEqual(forecastHydrated.getScalingEfficiency(undefined,'str'),forecastBatch.getScalingEfficiency(undefined,'str'));
+assert.deepEqual(forecastHydrated.getSpellScalingEfficiency(magic),forecastBatch.getSpellScalingEfficiency(magic));
+// Forecasts use the entered total and protect only base + rune, not the entire entered stat.
+const expected = joint.makeJointInvestment({weapon:hybridWeapon,invested:hybridOpts.attributes,runeBonuses:forecastRunes,remaining:0,priority:'equal',current:noForecast,evaluate:attributes=>calc.default({...hybridOpts,attributes,skipScalingEfficiency:true})});
+assert(forecast.getScalingEfficiency(undefined,'str').title.includes(expected('ar',undefined,'str').title));
+assert(forecast.getSpellScalingEfficiency(magic).title.includes(expected('spell',magic).title));
+assert.match(forecast.getSpellScalingEfficiency(magic).title,/entered stats already include rune bonuses/);
+const freeForecast = calc.default({...forecastOpts,remainingAttributePoints:undefined});
+const freeReference = calc.default({...hybridOpts,remainingAttributePoints:undefined});
+assert.deepEqual(plain(freeForecast),plain(freeReference));
+assert.equal(freeForecast.getScalingEfficiency(undefined,'str').stage,freeReference.getScalingEfficiency(undefined,'str').stage);
+assert(freeForecast.getSpellScalingEfficiency(magic).title.includes(freeReference.getSpellScalingEfficiency(magic).title));
+const reqForecast = calc.default({...forecastOpts,weapon:{...hybridWeapon,requirements:{str:hybridOpts.attributes.str+2}}});
+assert(reqForecast.ineffectiveAttributes.includes('str'));
+const onlyDex = {...hybridWeapon,sorceryTool:false,requirements:{},attributeScaling:[{dex:1}],attackElementCorrect:{[phys]:{dex:true}}};
+const intRunes = {str:0,dex:0,int:4,fai:0,arc:0};
+const intInvestment = inv.normalizeInvestment({budget:133,graftedRunesEnabled:true,graftedRunes:intRunes});
+const screenshotStats = {str:43,dex:22,int:11,fai:45,arc:49};
+assert.equal(inv.spentAttributePoints(screenshotStats,intInvestment),129);
+assert.equal(inv.availableAttributePoints(screenshotStats,intInvestment),4);
+assert.equal(inv.maxInvestedAttribute({...calc.minimumAttributes,int:10},{...intInvestment,budget:0},'int'),11);
+const floorStats = {...calc.minimumAttributes,int:11};
+const floorOpts = {...hybridOpts,weapon:onlyDex,attributes:floorStats,runeBonuses:intRunes,remainingAttributePoints:0};
+const floorResult = calc.default(floorOpts);
+assert.equal(floorResult.getScalingEfficiency(undefined,'dex').stage,'capped');
+assert.match(floorResult.getScalingEfficiency(undefined,'dex').title,/INT minimum 11 \(entered 11\)/);
+const transferable = calc.default({...floorOpts,attributes:{...floorStats,int:13}});
+assert.equal(transferable.getScalingEfficiency(undefined,'dex').stage,'efficient');
+assert.match(transferable.getScalingEfficiency(undefined,'dex').title,/INT 13 → 11/);
+assert.doesNotMatch(transferable.getScalingEfficiency(undefined,'dex').title,/INT 13 → (?:7|8|9|10)\b/);
+const invalidFloor = calc.default({...floorOpts,attributes:{...floorStats,int:10},remainingAttributePoints:5});
+assert.equal(invalidFloor.getScalingEfficiency(undefined,'dex').stage,'capped');
+assert.match(invalidFloor.getScalingEfficiency(undefined,'dex').title,/below rune-adjusted minimum/);
+console.log('PASS: rune-inclusive totals, protected donor floors, paid-point budget, unchanged core and spell values, cap and worker hydration.');
+
+// Class-specific floors compose with runes and survive the share/storage sanitizer.
+const classData = load('src/calculator/startingClasses.ts');
+assert.equal(classData.startingClasses.length,16);
+for (const c of classData.startingClasses) {
+  // Wretch is RL10 with 80 starting stat points, per maintainer correction.
+  assert.equal(c.level,10,c.id);
+  assert.equal(c.vigor+c.mind+c.endurance+Object.values(c.attributes).reduce((a,b)=>a+b,0),c.id === 'wretch' ? 80 : 79+c.level,c.id);
+  const config=inv.normalizeInvestment({startingClass:c.id,budget:0});
+  assert.deepEqual(inv.investmentMinimums(config),c.attributes);
+  assert.equal(inv.spentAttributePoints(c.attributes,config),0);
+  assert.deepEqual(settings.normalizeAppPatch({attributeInvestment:config},['reforged'],new Set([0])).attributeInvestment,config);
+}
+assert.equal(inv.normalizeInvestment({startingClass:'invalid'}).startingClass,'unrestricted');
+assert.equal(inv.normalizeInvestment({}).startingClass,'unrestricted');
+const heroClass = inv.normalizeInvestment({startingClass:'hero',budget:0,graftedRunesEnabled:true,graftedRunes:intRunes});
+const heroFloors = inv.investmentMinimums(heroClass);
+assert.deepEqual(heroFloors,{str:16,dex:10,int:11,fai:9,arc:10});
+assert.equal(inv.spentAttributePoints(heroFloors,heroClass),0);
+assert.equal(inv.spentAttributePoints({...heroFloors,int:13},heroClass),2);
+assert.equal(inv.maxInvestedAttribute({...heroFloors,int:10},heroClass,'int'),11);
+const classOpts = {...floorOpts,attributes:heroFloors,startingMinimums:classData.startingClassMinimums('hero')};
+const classResult = calc.default(classOpts);
+assert.equal(classResult.getScalingEfficiency(undefined,'dex').stage,'capped');
+assert.match(classResult.getScalingEfficiency(undefined,'dex').title,/STR minimum 16/);
+assert.deepEqual(plain(classResult),plain(calc.default({...classOpts,startingMinimums:undefined})));
+const classTransfer = calc.default({...classOpts,attributes:{...heroFloors,int:13}});
+assert.equal(classTransfer.getScalingEfficiency(undefined,'dex').stage,'efficient');
+assert.match(classTransfer.getScalingEfficiency(undefined,'dex').title,/INT 13 → 11/);
+assert.doesNotMatch(classTransfer.getScalingEfficiency(undefined,'dex').title,/INT 13 → (?:7|8|9|10)\b/);
+const classInvalid = calc.default({...classOpts,attributes:{...heroFloors,str:15}});
+assert.match(classInvalid.getScalingEfficiency(undefined,'dex').title,/below class\/rune-adjusted minimum/);
+const classScenario = {...investmentScenario,attributes:heroFloors,investedAttributes:heroFloors,startingMinimums:classData.startingClassMinimums('hero'),runeBonuses:intRunes,remainingAttributePoints:0};
+const classBatchOpts = batch.attackOptions(onlyDex,classScenario);
+assert.deepEqual(classBatchOpts.startingMinimums,classScenario.startingMinimums);
+const classSync = calc.default(classBatchOpts);
+const classHydrated=calc.attachWeaponAnalysis(classBatchOpts,structuredClone(batch.calculateCoreAttack(onlyDex,classScenario)));
+assert.deepEqual(plain(classSync),plain(classHydrated));
+assert.deepEqual(classSync.getScalingEfficiency(undefined,'dex'),classHydrated.getScalingEfficiency(undefined,'dex'));
+console.log('PASS: 16 starting classes, class and rune floors, paid budget, share/storage validation, legal transfers and hydration.');
+
+
+// Verify the new full-budget optimizer against an independent brute-force oracle.
+{
+  const opt=load('src/calculator/attributeOptimizer.ts');
+  const runes={str:4,dex:4,int:4,fai:4,arc:4};
+  const investment=inv.normalizeInvestment({startingClass:'hero',budget:8,graftedRunesEnabled:true,graftedRunes:runes});
+  const floors=inv.investmentMinimums(investment);
+  const current={...floors,str:floors.str+3,int:floors.int+3,arc:floors.arc+2};
+  const scenario={...classScenario,attributes:current,regularUpgradeLevel:0,specialUpgradeLevel:0,twoHanding:false,disableTwoHandingAttackPowerBonus:true};
+  const holy=calc.AttackPowerType.HOLY;
+  const dual={...hybridWeapon,incantationTool:true,attributeScaling:[{str:1,int:1,fai:1}],attackElementCorrect:{...hybridWeapon.attackElementCorrect,[holy]:{fai:true}},calcCorrectGraphs:{...hybridWeapon.calcCorrectGraphs,[holy]:flatLinear}};
+  // An actual clamp can switch regimes: two negative influence terms at low stats.
+  const nonlinear={...dual,attributeScaling:[{str:1,int:1,fai:1}],attackElementCorrect:{...dual.attackElementCorrect,[phys]:{str:true,int:true}},attackElementInfluence:{[phys]:{str:.25,int:.25}}};
+  const get=(w,stats)=>calc.default({...batch.attackOptions(w,scenario),attributes:stats,investedAttributes:stats,skipScalingEfficiency:true});
+  const rawAR=r=>calc.allDamageTypes.reduce((n,t)=>n+(r.attackPower[t]??0),0);
+  const relative=(v,b)=>100*(v-b)/Math.max(1,Math.abs(b));
+  function brute(w,config,locks){
+    const reference=get(w,current), ar=rawAR(reference)>0, channels=[...(w.sorceryTool?[magic]:[]),...(w.incantationTool?[holy]:[])];
+    const arOn=ar&&(config.priority!=='spell'||!channels.length), spellOn=channels.length>0&&(config.priority!=='ar'||!ar);
+    const score=r=>((arOn?relative(rawAR(r),rawAR(reference)):0)+(spellOn?channels.reduce((n,t)=>n+relative(r.spellScaling[t],reference.spellScaling[t]),0)/channels.length:0))/(Number(arOn)+Number(spellOn));
+    let maximum=-Infinity;
+    const attrs={...floors};
+    function enumerate(i,left){
+      if(i===5){const r=get(w,attrs);if(!r.ineffectiveAttributes.length)maximum=Math.max(maximum,score(r));return;}
+      const a=calc.allAttributes[i];
+      for(let k=0;k<=left;k++){
+        attrs[a]=floors[a]+k;
+        if(attrs[a]>99||locks.includes(a)&&attrs[a]!==current[a])continue;
+        enumerate(i+1,left-k);
+      }
+    }
+    enumerate(0,config.budget);return maximum;
+  }
+  for(const w of [hybridWeapon,dual,nonlinear,onlySpell,onlyAR])for(const priority of ['equal','ar','spell'])for(const locked of [[],['int']]){
+    const config={...investment,priority};
+    const result=opt.optimizeAttributes({weapon:w,scenario,investment:config,locked});
+    assert(Math.abs(result.objectiveGain-brute(w,config,locked))<1e-7,`${w.name}/${priority}/${locked}`);
+    assert(opt.validOptimizerAllocation(result.stats,config));
+    assert.equal(result.minimums.dex,floors.dex);
+    assert(locked.every(a=>result.stats[a]===current[a]));
+    assert.equal(result.method,w===nonlinear&&priority!=='spell'?'exhaustive search':'dynamic programming');
+    assert(!get(w,result.stats).ineffectiveAttributes.length);
+    assert.deepEqual(result.optimal,opt.optimizerMetrics(w,get(w,result.stats)));
+    assert(result.efficiency<=100+1e-8);
+  }
+  const arResult=opt.optimizeAttributes({weapon:hybridWeapon,scenario,investment:{...investment,priority:'ar'},locked:[]});
+  const spellResult=opt.optimizeAttributes({weapon:hybridWeapon,scenario,investment:{...investment,priority:'spell'},locked:[]});
+  assert(arResult.stats.str>spellResult.stats.str);
+  assert(spellResult.stats.int>arResult.stats.int);
+  const eq=opt.makeOptimizerObjective(hybridWeapon,get(hybridWeapon,current),'equal');
+  assert(Math.abs(eq.score({...eq.current,ar:eq.current.ar*1.1,sorcery:eq.current.sorcery*1.2})-15)<1e-8);
+  const dualEq=opt.makeOptimizerObjective(dual,get(dual,current),'equal');
+  assert(Math.abs(dualEq.score({...dualEq.current,ar:dualEq.current.ar*1.1,sorcery:dualEq.current.sorcery*1.2,incantation:dualEq.current.incantation*1.4})-20)<1e-8);
+  const requireWeapon={...hybridWeapon,requirements:{str:34,int:13}};
+  assert.throws(()=>opt.optimizeAttributes({weapon:requireWeapon,scenario,investment,locked:['str']}),/Cannot meet STR/);
+  const needTwoHands=opt.optimizeAttributes({weapon:requireWeapon,scenario:{...scenario,twoHanding:true},investment,locked:[]});
+  assert.equal(needTwoHands.minimums.str,23);
+  assert(needTwoHands.stats.int>=13);
+  assert.throws(()=>opt.optimizeAttributes({weapon:requireWeapon,scenario,investment,locked:[]}),/Not enough paid points/);
+  assert.throws(()=>opt.optimizeAttributes({weapon:hybridWeapon,scenario,investment:{...investment,budget:null},locked:[]}),/Enable/);
+  assert.throws(()=>opt.optimizeAttributes({weapon:hybridWeapon,scenario,investment:{...investment,budget:0},locked:[]}),/over-budget/);
+  assert.throws(()=>opt.optimizeAttributes({weapon:hybridWeapon,scenario:{...scenario,attributes:{...current,int:7}},investment,locked:[]}),/minimums/);
+  const capped={str:99,dex:99,int:99,fai:99,arc:99};
+  const cappedBudget=inv.spentAttributePoints(capped,investment);
+  const allLocked=opt.optimizeAttributes({weapon:hybridWeapon,scenario:{...scenario,attributes:capped},investment:{...investment,budget:cappedBudget},locked:[...calc.allAttributes]});
+  assert.deepEqual(allLocked.stats,capped);
+  assert.equal(allLocked.objectiveGain,0);
+  console.log('PASS: exact budget optimizer versus brute-force oracle, three percentage priorities, dual casting, nonlinear influence, class/rune floors, locks, requirements, invalid budgets and stat caps.');
+}
+// Verify the standalone worker's serializable message contract in a Node harness.
+{
+  const messages=[];
+  global.self={postMessage:message=>messages.push(structuredClone(message)),onmessage:null};
+  try{
+    load('src/app/weaponTable/attributeOptimizer.worker.ts');
+    const investment=inv.normalizeInvestment({startingClass:'hero',budget:2,graftedRunesEnabled:true,graftedRunes:intRunes});
+    const request={weapon:onlyDex,scenario:{...classScenario,attributes:{...heroFloors,int:13},regularUpgradeLevel:0,specialUpgradeLevel:0},investment,locked:[]};
+    self.onmessage({data:structuredClone(request)});
+    assert.equal(messages.at(-1).kind,'result');
+    assert.equal(messages.at(-1).result.stats.dex,12);
+    assert.equal(messages.at(-1).result.stats.int,11);
+    self.onmessage({data:{...request,investment:{...investment,budget:0}}});
+    assert.equal(messages.at(-1).kind,'error');
+  }finally{delete global.self;}
+  console.log('PASS: optimizer worker message contract and error response (Node harness, not browser integration).');
+}

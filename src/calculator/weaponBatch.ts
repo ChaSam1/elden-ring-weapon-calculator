@@ -1,7 +1,14 @@
+import type { InvestmentPriority } from "./jointInvestment.ts";
 import getWeaponAttack, { type Attributes, type Weapon, type WeaponAttackResult } from "./calculator.ts";
 
 export interface AttackScenario {
   attributes: Attributes;
+  investedAttributes?: Attributes;
+  remainingAttributePoints?: number;
+  investmentPriority?: InvestmentPriority;
+  runeBonuses?: Attributes;
+  startingMinimums?: Attributes;
+  investmentOverBudget?: boolean;
   twoHanding: boolean;
   regularUpgradeLevel: number;
   specialUpgradeLevel: number;
@@ -12,10 +19,10 @@ export interface AttackScenario {
 }
 
 export function attackOptions(weapon: Weapon, scenario: AttackScenario) {
-  const { attributes, twoHanding, regularUpgradeLevel, specialUpgradeLevel, maxSpecialUpgradeLevel,
+  const { attributes, investedAttributes, remainingAttributePoints, investmentPriority, runeBonuses, startingMinimums, investmentOverBudget, twoHanding, regularUpgradeLevel, specialUpgradeLevel, maxSpecialUpgradeLevel,
     disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty } = scenario;
   return {
-    weapon, attributes, twoHanding, disableTwoHandingAttackPowerBonus, includeArcaneBonus,
+    weapon, attributes, investedAttributes, remainingAttributePoints, investmentPriority, runeBonuses, startingMinimums, investmentOverBudget, twoHanding, disableTwoHandingAttackPowerBonus, includeArcaneBonus,
     ineffectiveAttributePenalty,
     upgradeLevel: weapon.attack.length - 1 === maxSpecialUpgradeLevel
       ? specialUpgradeLevel : Math.min(regularUpgradeLevel, weapon.attack.length - 1),

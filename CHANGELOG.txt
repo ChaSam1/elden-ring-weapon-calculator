@@ -188,6 +188,115 @@ Spell scaling efficiency
 These caps are calculator-derived estimates for the selected weapon and
 current scenario, not universal or official Reforged attribute breakpoints.
 
+Optional offensive attribute budget and Grafted Runes
+---------------------------------------------------
+- Added a persistent optional offensive-attribute point budget, measured
+  above the five calculator minimums (STR 8, DEX 10, INT 7, FAI 6, ARC 6).
+- Track spent and remaining points, constrain further investment, and warn
+  if an existing allocation exceeds a newly lowered budget. A reset button
+  returns offensive attributes to their minimums without changing runes.
+- Added independently enabled per-attribute Grafted Rune bonuses (+0 to +4).
+  Free bonuses do not consume the budget; effective stats are capped at 99.
+- Grafted Rune bonuses are prediction-only; entered attributes determine
+  actual AR, spell scaling, status, requirements and passive bonuses.
+- In budget mode, compare the best affordable one-to-five-point unrounded
+  marginal average across contributing attributes. Weapon colours rank by
+  total AR; spell colours rank by the selected spell scaling type.
+- Green is above 75% of the strongest affordable rate, yellow above 40%,
+  orange a positive rate at or below 40%, and grey indicates no positive
+  short-window gain or no remaining points. Exhaustion is not a hard cap.
+- Show affordable single-attribute potential and original unrestricted
+  cap estimates separately. Each forecast uses the same shared remaining
+  pool; forecasts cannot be added together. No global optimum is promised.
+- Preserve the original unrestricted colour rules when budget mode is off.
+  Existing all-stats-99 metrics, graphs and next-point columns remain
+  theoretical reference values; next-point tooltips flag exhausted budgets.
+- Save and validate the new settings, including shared settings links, and
+  apply them consistently in synchronous and background calculation paths.
+- Added synthetic regression coverage for budget limits, rune validation,
+  effective attribute caps, relative marginal gains, hybrid spell scaling
+  and worker-result hydration. Core TypeScript and synthetic regressions
+  passed on reconstructed source; local full build and in-game tests remain
+  to be confirmed.
+
+Joint attribute investment and hybrid-catalyst priorities
+----------------------------------------------------------
+- Replace independent budget rankings with a shared whole-weapon search
+  across offensive attributes, evaluating actual unrounded core AR and
+  spell scaling at each candidate allocation.
+- Check both spending remaining points and transferring invested points,
+  including when the budget is exhausted. Respect minimums, effective 99,
+  explicit Grafted Rune bonuses and weapon requirements. Suppress guidance
+  for over-budget allocations until the user corrects the budget.
+- Add Equal (default), AR and Spell scaling priorities in budget mode.
+  Equal compares percentage gains with equal weight for AR and the mean
+  of supported sorcery/incantation scaling gains. Single-purpose weapons
+  use their applicable objective; unavailable priorities are disabled
+  according to the currently filtered weapon results.
+- Rank combined plans by positive objective gain per added/transferred
+  point, limiting attribute/component scores by conditional contribution
+  so weak scaling cannot inherit the full benefit of a stronger stat.
+- Show actual suggested point transfers, AR and spell scaling differences,
+  and budget use in tooltips. Grey means no improving plan found within
+  the search, not necessarily a hard cap. Add guidance to total AR cells.
+- Keep unrestricted cap analysis available outside budget mode and as
+  reference in tooltips. Save/share priority with attribute investment
+  settings; do not modify invested stats automatically.
+- Use a lazy cached, bounded five-move search with a five-path frontier.
+  This is local investment guidance, not a guaranteed global optimum.
+- Add regression tests for priority selection, combined requirements,
+  exhausted-budget transfers, rune caps and core/worker hydration.
+  Synthetic tests and calculator TypeScript checks passed in the source
+  reconstruction; full local build and real browser performance remain
+  separate checks.
+
+Grafted Rune prediction-only correction
+---------------------------------------
+- Apply optional +0 to +4 rune bonuses exclusively to AR and spell scaling
+  efficiency forecasts, including joint budget guidance and cap references.
+- Keep displayed weapon values, requirements, filters, sorting, ordinary
+  next-point AR columns and Weapon Tools based on the entered attributes.
+- Label hypothetical stats and forecast tooltips explicitly; retain the
+  shared point budget, effective 99 cap and existing scaling priorities.
+- Add regression checks for unchanged core values and matching worker
+  hydration, hypothetical baselines, and prediction-only rune effects.
+
+Grafted Rune protected minimums (supersedes the earlier forecast model)
+------------------------------------------------------------------------
+- Enter in-game attribute totals, including any active Grafted Rune bonuses.
+  Do not add the selected bonus a second time to displayed or predicted AR,
+  spell scaling, or requirements.
+- Protect each calculator minimum plus its selected rune bonus from point
+  transfers. For example, base INT 7 with a +4 rune cannot donate below 11;
+  INT 15 can still donate its four paid points down to 11.
+- Count only paid points above the protected minimums against the offensive
+  budget; rune levels are free. Retain the selected budget and entered totals
+  when toggling runes. The reset button uses protected minimums.
+- Warn about totals below the selected rune minimum and pause joint guidance
+  until corrected. Keep unrestricted natural cap estimates at entered totals.
+- Preserve joint priorities, actual weapon values, ordinary analyses, and
+  background hydration. Add regression tests for the protected floors and
+  the absence of double-counting, including zero-budget transfers.
+
+Starting class minimums
+-----------------------
+- Add a persistent Starting class selector with all 16 Reforged origins from
+  the maintainer-supplied class table and an unrestricted option (default).
+- Use the selected class's five offensive starting stats for input bounds,
+  paid-point accounting, reset, and legal joint attribute transfers.
+- Combine class floors with selected Grafted Rune levels already included
+  in entered totals; never add these rune levels to displayed AR again.
+- Keep entered totals and the selected budget unchanged when switching
+  classes or runes. Warn about below-floor stats and pause joint guidance
+  until corrected; reset explicitly to the protected floors if desired.
+- Display starting Rune Level and Vigor, Mind and Endurance for reference;
+  the budget remains paid offensive points, not character level.
+- Preserve natural unrestricted cap references, actual weapon statistics,
+  existing scaling priorities, shared settings and worker hydration.
+- Add regression coverage for all 16 classes and class/rune donor floors.
+- Correct Wretch starting Rune Level to 10; retain all eight starting stats
+  at 10 and validate its 80-point starting total separately.
+
 ========================================================================
 4. WEAPON TOOLS AND ANALYSIS
 ========================================================================
@@ -251,6 +360,34 @@ CSV export
 - Export unrounded numeric values for further spreadsheet analysis.
 - Escape CSV fields and guard string values against spreadsheet formula
   interpretation.
+
+Full-budget attribute distribution optimizer
+--------------------------------------------
+- Added a dedicated Optimize attributes tab in Weapon Tools, using the
+  selected weapon, affinity, upgrade, hand setting, class and paid budget.
+- Respect class/rune-protected minimums, the level-99 limit, weapon
+  requirements and optional exact-value locks on individual attributes.
+- Entered attributes already include rune bonuses; no bonus is added twice.
+- Search all legal allocations within the budget (unused points are allowed).
+  Additive objective channels use exact dynamic programming; nonlinear
+  influence clamps use exhaustive engine evaluation, excluding equivalent
+  noncontributing stat variations. Long searches may be cancelled.
+- Use a separate cancellable Web Worker; no synchronous long-search fallback.
+- Keep the main scaling priority synchronized with the optimizer. Equal
+  priority averages percentage improvements in AR and casting scaling,
+  with the mean of sorcery and incantation gains for dual-channel catalysts.
+  AR and spell priority maximize only their chosen channel; unavailable
+  priorities are disabled for the selected weapon.
+- Report current and optimal unrounded AR/casting values, percentage changes,
+  recommended stat transfers, protected and requirement-adjusted floors,
+  paid points used and budget-relative objective efficiency. Equal priority
+  uses the current allocation as a fixed reference for each individual run.
+- Apply optimized attributes only on explicit request, atomically and with
+  budget/floor validation. Invalidate prior results on scenario or lock changes.
+- Preserve existing quick scaling colours and theoretical all-stats-99 metrics.
+- Add synthetic brute-force equivalence tests for all priorities, dual casting,
+  nonlinear influences, rune floors, class floors, locks and requirements,
+  plus a worker message-contract test. Browser integration remains separate.
 
 ========================================================================
 5. COLUMN CUSTOMIZATION AND TABLE LAYOUT

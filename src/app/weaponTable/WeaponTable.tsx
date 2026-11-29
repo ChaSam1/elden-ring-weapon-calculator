@@ -42,6 +42,7 @@ import type { WeaponTableRowData, WeaponTableRowGroup } from "./tableTypes.ts";
 export type { WeaponTableRowData, WeaponTableRowGroup, WeaponTableColumnDef, WeaponTableColumnGroupDef } from "./tableTypes.ts";
 
 interface Props extends Omit<InsightsToolsProps, "rows"> {
+  budgetMode?: boolean;
   secondarySort?: SecondarySort;
   onSecondarySort(value: SecondarySort | undefined):void;
   regulationVersionName: string;
@@ -106,7 +107,9 @@ function profileTableRender(_id: string, _phase: string, actualDuration: number)
 
 function WeaponTable({
   allFilteredRows, pinnedRows, pinnedKeys, onPin, filters, onFilters, secondarySort, onSecondarySort,
+  optimizerContext, onApplyOptimized, onOptimizerInvestment,
   regulationVersionName,
+  budgetMode = false,
   showScalingEfficiency,
   showScalingTooltips,
   regulationNotice,
@@ -219,14 +222,14 @@ function WeaponTable({
           onChange={changeColumnVisibility}
           onReset={resetColumns}
         />
-        <InsightsTools rows={displayedRows} allFilteredRows={allFilteredRows} pinnedRows={pinnedRows} pinnedKeys={pinnedKeys} onPin={onPin} filters={filters} onFilters={onFilters}/>
+        <InsightsTools optimizerContext={optimizerContext} onApplyOptimized={onApplyOptimized} onOptimizerInvestment={onOptimizerInvestment} rows={displayedRows} allFilteredRows={allFilteredRows} pinnedRows={pinnedRows} pinnedKeys={pinnedKeys} onPin={onPin} filters={filters} onFilters={onFilters}/>
         {virtualActive && <Typography variant="caption" color="text.secondary">Virtual table · {rowCount.toLocaleString()} rows</Typography>}
         {Object.values(filters).some(v=>v!==undefined)&&<Button title={help("Remove all numeric limits while retaining other filters.")} size="small" onClick={()=>onFilters({})}>Clear numeric filters</Button>}
         {showScalingEfficiency && <Typography variant="caption" component="div" sx={{ ml: { xs: 0, sm: "auto" } }}>
-          Scaling: <Box component="span" sx={{ color: "success.main" }}>Efficient</Box> ·
-          <Box component="span" sx={{ color: theme => theme.palette.mode === "dark" ? "#ffd54f" : "#846000" }}> Diminishing</Box> ·
-          <Box component="span" sx={{ color: theme => theme.palette.mode === "dark" ? "#ffab40" : "#b34d00" }}> Severe</Box> ·
-          <Box component="span" sx={{ color: "text.secondary" }}> Capped</Box>{showScalingTooltips ? " — hover over scaling for cap estimates." : ""}
+          {budgetMode ? "Budget scaling: " : "Scaling: "}<Box component="span" sx={{ color: "success.main" }}>{budgetMode ? "Strongest" : "Efficient"}</Box> ·
+          <Box component="span" sx={{ color: theme => theme.palette.mode === "dark" ? "#ffd54f" : "#846000" }}> {budgetMode ? "Moderate" : "Diminishing"}</Box> ·
+          <Box component="span" sx={{ color: theme => theme.palette.mode === "dark" ? "#ffab40" : "#b34d00" }}> {budgetMode ? "Weak" : "Severe"}</Box> ·
+          <Box component="span" sx={{ color: "text.secondary" }}> {budgetMode ? "No improving plan found" : "Capped"}</Box>{showScalingTooltips ? " — hover over scaling for cap and budget estimates." : ""}
         </Typography>}
       </Box>
       {regulationNotice}

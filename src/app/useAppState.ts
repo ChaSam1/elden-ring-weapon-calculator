@@ -4,13 +4,14 @@ import type { SortBy } from "../search/sortWeapons.ts";
 import type { RegulationVersionName } from "./regulationVersions.tsx";
 import { dlcWeaponTypes } from "./uiUtils.ts";
 import { type WeaponOption } from "./WeaponPicker.tsx";
-import { minimumAttributes } from "../calculator/attributes.ts";
+import { investmentMinimums, maxInvestedAttribute, normalizeInvestment, validOptimizerAllocation, type AttributeInvestment } from "../calculator/attributeInvestment.ts";
 import { clearSharedConfig, importSharedConfig, sanitizeAppSettings } from "./shareSettings.ts";
 import { readJSON, writeSetting } from "./settingsValidation.ts";
 
 export interface AppState {
   readonly regulationVersionName: RegulationVersionName;
   readonly attributes: Attributes;
+  readonly attributeInvestment: AttributeInvestment;
   readonly twoHanding: boolean;
   readonly upgradeLevel: number;
   readonly weaponTypes: readonly WeaponType[];
@@ -31,6 +32,9 @@ export interface AppState {
 
 interface UpdateAppState extends AppState {
   setAttribute(attribute: Attribute, value: number): void;
+  applyOptimizedAttributes(stats: Attributes): void;
+  setAttributeInvestment(value: AttributeInvestment): void;
+  resetOffensiveAttributes(): void;
   setTwoHanding(twoHanding: boolean): void;
   setUpgradeLevel(upgradeLevel: number): void;
   setWeaponTypes(weaponTypes: readonly WeaponType[]): void;
@@ -50,6 +54,7 @@ interface UpdateAppState extends AppState {
 
 const defaultAppState: AppState = {
   regulationVersionName: "reforged",
+  attributeInvestment: normalizeInvestment(undefined),
   attributes: {
     str: 30,
     dex: 30,
@@ -84,7 +89,7 @@ function getInitialAppState() {
   const parts = window.location.pathname.split("/").filter(Boolean);
   appState.ghPages = parts[0] === "elden-ring-weapon-calculator";
   const shared = importSharedConfig();
-  return shared ? { ...appState, ...shared, attributes: { ...appState.attributes, ...shared.attributes } } : appState;
+  return shared ? { ...appState, attributeInvestment: normalizeInvestment(undefined), ...shared, attributes: { ...appState.attributes, ...shared.attributes } } : appState;
 }
 
 function onAppStateChanged(appState: AppState) {
@@ -112,9 +117,18 @@ export default function useAppState() {
           ...prevAppState,
           attributes: {
   ...prevAppState.attributes,
-  [attribute]: Number.isFinite(value) ? Math.max(minimumAttributes[attribute], Math.min(99, Math.trunc(value))) : prevAppState.attributes[attribute],
+  [attribute]: Number.isFinite(value) ? Math.max(investmentMinimums(prevAppState.attributeInvestment)[attribute], Math.min(maxInvestedAttribute(prevAppState.attributes, prevAppState.attributeInvestment, attribute), Math.trunc(value))) : prevAppState.attributes[attribute],
 },
         }));
+      },
+      applyOptimizedAttributes(stats) {
+        setAppState(prev => validOptimizerAllocation(stats, prev.attributeInvestment) ? { ...prev, attributes: {...stats} } : prev);
+      },
+      setAttributeInvestment(value) {
+        setAppState(prev => ({ ...prev, attributeInvestment: normalizeInvestment(value) }));
+      },
+      resetOffensiveAttributes() {
+        setAppState(prev => ({ ...prev, attributes: investmentMinimums(prev.attributeInvestment) }));
       },
       setTwoHanding(twoHanding) {
         setAppState((prevAppState) => ({ ...prevAppState, twoHanding }));

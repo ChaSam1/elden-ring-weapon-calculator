@@ -1,7 +1,8 @@
-import { allAttributes, type Attribute, type Attributes } from "./attributes.ts";
+import { allAttributes, runeAttributeMinimums, type Attribute, type Attributes } from "./attributes.ts";
 import { AttackPowerType, allDamageTypes, allStatusTypes } from "./attackPowerTypes.ts";
 import type { Weapon } from "./weapon.ts";
 import { makeScalingEfficiency, type ScalingEfficiencyDisplay } from "./scalingEfficiency.ts";
+import { makeJointInvestment, type InvestmentPriority } from "./jointInvestment.ts";
 import { WeaponType } from "./weaponTypes.ts";
 
 interface WeaponAttackOptions {
@@ -9,6 +10,12 @@ interface WeaponAttackOptions {
   skipScalingEfficiency?: boolean;
   weapon: Weapon;
   attributes: Attributes;
+  investedAttributes?: Attributes;
+  remainingAttributePoints?: number;
+  investmentPriority?: InvestmentPriority;
+  runeBonuses?: Attributes;
+  startingMinimums?: Attributes;
+  investmentOverBudget?: boolean;
   twoHanding?: boolean;
   upgradeLevel: number;
   disableTwoHandingAttackPowerBonus?: boolean;
@@ -24,6 +31,7 @@ export interface NextPointARGain {
   requirementMet: boolean;
 }
 export interface WeaponAttackResult {
+  remainingAttributePoints?: number;
   evaluateWeaponScenario?: (attributes: Partial<Attributes>, upgrade?: number, trace?: boolean) => WeaponAttackResult;
   attributeARContributions?: Partial<Record<AttackPowerType, Partial<Record<Attribute, number>>>>;
   getNextPointARGain?: (attribute: Attribute) => NextPointARGain | undefined;
@@ -91,6 +99,8 @@ export function adjustAttributesForTwoHanding({
 export default function getWeaponAttack({
   weapon,
   attributes,
+  investedAttributes = attributes,
+  remainingAttributePoints, investmentPriority, runeBonuses, startingMinimums, investmentOverBudget,
   twoHanding,
   upgradeLevel,
   disableTwoHandingAttackPowerBonus,
@@ -217,6 +227,7 @@ export default function getWeaponAttack({
   }
 
   const result: WeaponAttackResult = {
+    ...(remainingAttributePoints === undefined ? {} : { remainingAttributePoints }),
     attributeARContributions,
     evaluateWeaponScenario: undefined,
     getNextPointARGain: undefined,
@@ -224,13 +235,13 @@ export default function getWeaponAttack({
     attributeBonusMultipliers: weapon.attributeBonuses
       ? {
           poise: weapon.attributeBonuses.poise[
-            Math.max(1, Math.min(99, Math.trunc(attributes.str)))
+            Math.max(1, Math.min(99, Math.trunc(investedAttributes.str)))
           ] ?? 1,
           critical: weapon.attributeBonuses.critical[
-            Math.max(1, Math.min(99, Math.trunc(attributes.dex)))
+            Math.max(1, Math.min(99, Math.trunc(investedAttributes.dex)))
           ] ?? 1,
           staminaCost: weapon.attributeBonuses.staminaCost[
-            Math.max(1, Math.min(99, Math.trunc(attributes.dex)))
+            Math.max(1, Math.min(99, Math.trunc(investedAttributes.dex)))
           ] ?? 1,
         }
       : undefined,
@@ -244,18 +255,47 @@ export default function getWeaponAttack({
     ineffectiveAttributes,
     ineffectiveAttackPowerTypes,
   };
-  return skipScalingEfficiency ? result : attachWeaponAnalysis({ weapon, attributes, twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty }, result);
+  return skipScalingEfficiency ? result : attachWeaponAnalysis({ weapon, attributes, investedAttributes, remainingAttributePoints, investmentPriority, runeBonuses, startingMinimums, investmentOverBudget, twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty }, result);
 }
 
 /** Reattach lazy analysis to a core result without recalculating base AR. */
-export function attachWeaponAnalysis({ weapon, attributes, twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty = 0.4 }: WeaponAttackOptions, result: WeaponAttackResult): WeaponAttackResult {
-  const { attackPower, ineffectiveAttributes, ineffectiveAttackPowerTypes } = result;
+export function attachWeaponAnalysis({ weapon, attributes, remainingAttributePoints, investmentPriority = "equal", runeBonuses, startingMinimums, investmentOverBudget, twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty = 0.4 }: WeaponAttackOptions, result: WeaponAttackResult): WeaponAttackResult {
+  const { attackPower, ineffectiveAttributes } = result;
   let nextPointCache: Map<Attribute, NextPointARGain | undefined> | undefined;
   let spellEfficiency: ReturnType<typeof makeScalingEfficiency> | undefined;
   const requirementStrength = (level: number) => adjustAttributesForTwoHanding({
     weapon, twoHanding, attributes: { ...attributes, str: level },
   }).str;
   const effectiveStrength = (level: number) => disableTwoHandingAttackPowerBonus ? level : requirementStrength(level);
+  const evaluateCore = (candidate: Attributes) => getWeaponAttack({
+    weapon, attributes: candidate, twoHanding, upgradeLevel, disableTwoHandingAttackPowerBonus,
+    includeArcaneBonus, ineffectiveAttributePenalty, skipScalingEfficiency: true,
+  });
+  // Entered attributes are in-game totals, already including active runes.
+  // Runes change only the budget accounting and legal prediction floors.
+  const hasRunes = !!runeBonuses && allAttributes.some(a => runeBonuses[a] > 0);
+  const floors = runeAttributeMinimums(runeBonuses, startingMinimums);
+  const describePrediction = (info: ScalingEfficiencyDisplay | undefined): ScalingEfficiencyDisplay | undefined => {
+    if ((!hasRunes && !startingMinimums) || !info) return info;
+    return { stage: info.stage, get title() {
+      return (startingMinimums ? "Starting class prediction floors — entered stats include any active runes; no bonus is added again.\n" : "Grafted Rune prediction floors — entered stats already include rune bonuses. No bonus is added again.\n") +
+        allAttributes.filter(a => !!startingMinimums || (runeBonuses?.[a] ?? 0) > 0).map(a => `${a.toUpperCase()} minimum ${floors[a]} (entered ${attributes[a]})`).join(" · ") +
+        "\nClass minimums and rune points cannot be transferred.\n\n" + info.title;
+    }};
+  };
+  let joint: ReturnType<typeof makeJointInvestment> | undefined;
+  const getJoint = () => joint ??= makeJointInvestment({ weapon, invested: attributes,
+    remaining: remainingAttributePoints ?? 0, priority: investmentPriority, runeBonuses, startingMinimums,
+    overBudget: investmentOverBudget, current: result, evaluate: evaluateCore });
+  let unrestricted: ReturnType<typeof makeScalingEfficiency> | undefined;
+  const getUnrestricted = () => unrestricted ??= makeScalingEfficiency({ weapon, attributes, upgradeLevel,
+    ineffectiveAttackPowerTypes: result.ineffectiveAttackPowerTypes,
+    requirementStrength, effectiveStrength, evaluate: candidate => evaluateCore(candidate).attackPower });
+  const withReference = (info: ScalingEfficiencyDisplay | undefined, reference: () => ScalingEfficiencyDisplay | undefined) => {
+    if (!info) return undefined;
+    let title: string | undefined;
+    return {stage: info.stage, get title() { if (title === undefined) { const cap = reference(); title = info.title + (cap ? "\n\nUnrestricted cap reference:\n" + cap.title : ""); } return title; }};
+  };
   return {
     ...result,
     evaluateWeaponScenario: (changes, level = upgradeLevel, trace = false) => getWeaponAttack({
@@ -298,7 +338,8 @@ export function attachWeaponAnalysis({ weapon, attributes, twoHanding, upgradeLe
     },
     ...(weapon.sorceryTool || weapon.incantationTool ? { getSpellScalingEfficiency: (type: AttackPowerType) => {
       spellEfficiency ??= makeScalingEfficiency({
-        weapon, attributes, upgradeLevel, ineffectiveAttackPowerTypes,
+        weapon, attributes, upgradeLevel,
+        ineffectiveAttackPowerTypes: result.ineffectiveAttackPowerTypes,
         requirementStrength, effectiveStrength, metric: "spell",
         evaluate: candidate => getWeaponAttack({
           weapon, attributes: candidate, twoHanding, upgradeLevel,
@@ -306,21 +347,11 @@ export function attachWeaponAnalysis({ weapon, attributes, twoHanding, upgradeLe
           skipScalingEfficiency: true,
         }).spellScaling,
       });
-      return spellEfficiency(type);
+      return describePrediction(remainingAttributePoints === undefined ? spellEfficiency(type) : withReference(getJoint()("spell",type), () => spellEfficiency?.(type)));
     } } : {}),
-    getScalingEfficiency: makeScalingEfficiency({
-      weapon, attributes, upgradeLevel, ineffectiveAttackPowerTypes,
-      requirementStrength: level => adjustAttributesForTwoHanding({
-        weapon, twoHanding, attributes: { ...attributes, str: level },
-      }).str,
-      effectiveStrength: level => disableTwoHandingAttackPowerBonus ? level :
-        adjustAttributesForTwoHanding({ weapon, twoHanding, attributes: { ...attributes, str: level } }).str,
-      evaluate: candidate => getWeaponAttack({
-        weapon, attributes: candidate, twoHanding, upgradeLevel,
-        disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty,
-        skipScalingEfficiency: true,
-      }).attackPower,
-    }),
+    getScalingEfficiency: (type, attribute) => describePrediction(remainingAttributePoints === undefined
+      ? getUnrestricted()(type, attribute)
+      : withReference(getJoint()("ar", type, attribute), () => getUnrestricted()(type, attribute))),
   };
 }
 

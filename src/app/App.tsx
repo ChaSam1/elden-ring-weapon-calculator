@@ -1,3 +1,6 @@
+import type { OptimizerContext } from "../calculator/attributeOptimizer.ts";
+import { maxSpecialUpgradeLevel, toSpecialUpgradeLevel } from "./uiUtils.ts";
+import { objectiveAvailability } from "../calculator/jointInvestment.ts";
 import { ControlHelpContext } from "./controlHelp.ts";
 import { normalizeNumericFilters, normalizePins, readSetting, readJSON, writeSetting } from "./settingsValidation.ts";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -108,6 +111,7 @@ export default function App() {
     affinityIds,
     weaponTypes,
     attributes,
+    attributeInvestment,
     includeDLC,
     includeArcaneBonus,
     effectiveOnly,
@@ -124,6 +128,9 @@ export default function App() {
     setAffinityIds,
     setWeaponTypes,
     setAttribute,
+    applyOptimizedAttributes,
+    setAttributeInvestment,
+    resetOffensiveAttributes,
     setIncludeDLC,
     setIncludeArcaneBonus,
     setEffectiveOnly,
@@ -196,6 +203,7 @@ export default function App() {
     affinityIds,
     weaponTypes,
     attributes,
+    attributeInvestment,
     includeDLC,
     includeArcaneBonus,
     effectiveOnly,
@@ -205,6 +213,21 @@ export default function App() {
     disableWeaponTypeFilter: regulationVersion.disableWeaponTypeFilter,
     selectedWeapons,
   });
+
+  const optimizerContext = useMemo<OptimizerContext>(() => ({
+    investment: attributeInvestment,
+    scenario: { attributes, twoHanding, regularUpgradeLevel: upgradeLevel, specialUpgradeLevel: toSpecialUpgradeLevel(upgradeLevel), maxSpecialUpgradeLevel, disableTwoHandingAttackPowerBonus: regulationVersion.disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty },
+  }), [attributeInvestment, attributes, twoHanding, upgradeLevel, regulationVersion, includeArcaneBonus]);
+
+  const investmentObjectives = useMemo(() => {
+    let ar = false, spell = false;
+    for (const [weapon, result] of allFilteredRows) {
+      const available = objectiveAvailability(weapon, result);
+      ar ||= available.ar; spell ||= available.spell;
+      if (ar && spell) break;
+    }
+    return { ar, spell };
+  }, [allFilteredRows]);
 
   const tablePlaceholder = useMemo(
     () =>
@@ -245,6 +268,10 @@ export default function App() {
   } else {
     mainContent = (
       <WeaponTable
+        optimizerContext={optimizerContext}
+        onApplyOptimized={applyOptimizedAttributes}
+        onOptimizerInvestment={setAttributeInvestment}
+        budgetMode={attributeInvestment.budget !== null}
         showScalingEfficiency={showScalingEfficiency}
         showScalingTooltips={showScalingTooltips}
         regulationNotice={
@@ -411,6 +438,10 @@ export default function App() {
             onShowScalingTooltipsChanged={setShowScalingTooltips}
             breakpoint={menuOpen ? "lg" : "md"}
             attributes={attributes}
+            attributeInvestment={attributeInvestment}
+            investmentObjectives={investmentObjectives}
+            onAttributeInvestmentChanged={setAttributeInvestment}
+            onResetOffensiveAttributes={resetOffensiveAttributes}
             twoHanding={twoHanding}
             upgradeLevel={upgradeLevel}
             maxUpgradeLevel={regulationVersion.maxUpgradeLevel}

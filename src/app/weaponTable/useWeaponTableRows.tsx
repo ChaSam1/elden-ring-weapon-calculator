@@ -1,3 +1,5 @@
+import { getStartingClass } from "../../calculator/startingClasses.ts";
+import { availableAttributePoints, spentAttributePoints, type AttributeInvestment } from "../../calculator/attributeInvestment.ts";
 import { measureWork } from "../performanceMetrics.ts";
 import { useDeferredValue, useMemo } from "react";
 import { useAttackRows } from "./useAttackRows.ts";
@@ -38,6 +40,7 @@ interface WeaponTableRowsOptions {
   affinityIds: readonly number[];
   weaponTypes: readonly WeaponType[];
   attributes: Attributes;
+  attributeInvestment: AttributeInvestment;
   includeDLC: boolean;
   includeArcaneBonus: boolean;
   effectiveOnly: boolean;
@@ -87,8 +90,12 @@ const useWeaponTableRows = ({
   // busy rendering
   const numericFilters = useDeferredValue(options.numericFilters);
   const pinnedKeys = useDeferredValue(options.pinnedKeys);
-  const deferredAttributes = useDeferredValue(options.attributes);
-  const attributes = backgroundCalculations ? options.attributes : deferredAttributes;
+  const investmentInputs = useMemo(() => ({ invested: options.attributes, investment: options.attributeInvestment }), [options.attributes, options.attributeInvestment]);
+  const deferredInputs = useDeferredValue(investmentInputs);
+  const { invested, investment } = backgroundCalculations ? investmentInputs : deferredInputs;
+  // Rune bonuses are prediction inputs only; real rows and filters use entered stats.
+  const attributes = invested;
+  const remainingAttributePoints = availableAttributePoints(invested, investment);
   const deferredTwoHanding = useDeferredValue(options.twoHanding);
   const twoHanding = backgroundCalculations ? options.twoHanding : deferredTwoHanding;
   const weaponTypes = useDeferredValue(options.weaponTypes);
@@ -114,10 +121,14 @@ const useWeaponTableRows = ({
   }, [weapons]);
 
   const scenario = useMemo<AttackScenario>(() => ({
-    attributes, twoHanding, regularUpgradeLevel, specialUpgradeLevel, maxSpecialUpgradeLevel,
+    attributes, investedAttributes: invested, remainingAttributePoints, investmentPriority: investment.priority,
+    runeBonuses: investment.graftedRunesEnabled ? investment.graftedRunes : undefined,
+    startingMinimums: getStartingClass(investment.startingClass)?.attributes,
+    investmentOverBudget: investment.budget !== null && spentAttributePoints(invested, investment) > investment.budget,
+    twoHanding, regularUpgradeLevel, specialUpgradeLevel, maxSpecialUpgradeLevel,
     disableTwoHandingAttackPowerBonus: regulationVersion.disableTwoHandingAttackPowerBonus,
     includeArcaneBonus, ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty,
-  }), [attributes, twoHanding, regularUpgradeLevel, specialUpgradeLevel, regulationVersion, includeArcaneBonus]);
+  }), [attributes, invested, investment, remainingAttributePoints, twoHanding, regularUpgradeLevel, specialUpgradeLevel, regulationVersion, includeArcaneBonus]);
 
   const effectiveAttributes = effectiveOnly ? attributes : undefined;
   const effectiveTwoHanding = effectiveOnly && twoHanding;

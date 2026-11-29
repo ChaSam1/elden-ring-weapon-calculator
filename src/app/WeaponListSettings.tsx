@@ -1,5 +1,6 @@
+import { investmentMinimums, maxInvestedAttribute, type AttributeInvestment } from "../calculator/attributeInvestment.ts";
+import { AttributeInvestmentPanel } from "./AttributeInvestmentPanel.tsx";
 import { useHelpTitle, controlDescriptions, attributeDescriptions } from "./controlHelp.ts";
-import { minimumAttributes } from "../calculator/attributes.ts";
 import { memo } from "react";
 import {
   Box,
@@ -17,6 +18,8 @@ import { getAttributeLabel, maxRegularUpgradeLevel, toSpecialUpgradeLevel } from
 interface AttributeInputProps {
   attribute: Attribute;
   value: number;
+  min: number;
+  max: number;
   onAttributeChanged(attribute: Attribute, value: number): void;
 }
 
@@ -26,6 +29,8 @@ interface AttributeInputProps {
 const AttributeInput = memo(function AttributeInput({
   attribute,
   value,
+  min,
+  max,
   onAttributeChanged,
 }: AttributeInputProps) {
   const help = useHelpTitle();
@@ -37,8 +42,8 @@ const AttributeInput = memo(function AttributeInput({
       size="small"
       variant="outlined"
       value={value}
-      min={minimumAttributes[attribute]}
-      max={99}
+      min={min}
+      max={max}
       onChange={(newValue) => onAttributeChanged(attribute, newValue)}
     />
   );
@@ -120,6 +125,10 @@ interface Props {
   onShowScalingTooltipsChanged(value: boolean): void;
   breakpoint: "md" | "lg";
   attributes: Attributes;
+  attributeInvestment: AttributeInvestment;
+  investmentObjectives: { ar: boolean; spell: boolean };
+  onAttributeInvestmentChanged(value: AttributeInvestment): void;
+  onResetOffensiveAttributes(): void;
   twoHanding: boolean;
   upgradeLevel: number;
   maxUpgradeLevel?: number;
@@ -155,6 +164,10 @@ function WeaponListSettings({
   onShowScalingTooltipsChanged,
   breakpoint,
   attributes,
+  attributeInvestment,
+  investmentObjectives,
+  onAttributeInvestmentChanged,
+  onResetOffensiveAttributes,
   twoHanding,
   upgradeLevel,
   maxUpgradeLevel,
@@ -193,6 +206,8 @@ function WeaponListSettings({
             key={attribute}
             attribute={attribute}
             value={attributes[attribute]}
+            min={investmentMinimums(attributeInvestment)[attribute]}
+            max={maxInvestedAttribute(attributes, attributeInvestment, attribute)}
             onAttributeChanged={onAttributeChanged}
           />
         ))}
@@ -269,6 +284,7 @@ function WeaponListSettings({
         />
         <BooleanInput label="Calculator help tooltips" checked={showControlHelp} onChange={onShowControlHelpChanged} />
       </Box>
+      <AttributeInvestmentPanel attributes={attributes} investment={attributeInvestment} objectives={investmentObjectives} onChange={onAttributeInvestmentChanged} onReset={onResetOffensiveAttributes} />
     </Box>
   );
 }

@@ -1,4 +1,4 @@
-import { type ChangeEvent, type KeyboardEvent, useCallback, useState } from "react";
+import { type ChangeEvent, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { TextFieldProps } from "@mui/material";
 import { TextField } from "@mui/material";
 
@@ -24,6 +24,8 @@ export default function NumberTextField({
   ...props
 }: Props) {
   const [valueStr, setValueStr] = useState(value.toString());
+  const focused = useRef(false);
+  useEffect(() => { if (!focused.current) setValueStr(value.toString()); }, [value]);
 
   const handleKeyDown = useCallback(
     (evt: KeyboardEvent<HTMLInputElement>) => {
@@ -90,6 +92,7 @@ export default function NumberTextField({
   );
 
   const handleBlur = useCallback(() => {
+    focused.current = false;
     setValueStr(value.toString());
   }, [value]);
 
@@ -99,6 +102,7 @@ export default function NumberTextField({
       inputProps={{ inputMode: "decimal" }}
       onKeyDown={handleKeyDown}
       onChange={handleChange}
+      onFocus={evt => { focused.current = true; props.onFocus?.(evt); }}
       onBlur={handleBlur}
       value={valueStr}
     />
