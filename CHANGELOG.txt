@@ -689,6 +689,15 @@ Bug reports and maintainer contact
   values. Contact details are informational; no in-app message collection or
   automatic transmission is added. No calculator formulas or data are changed.
 
+Optimizer duplicate-button fix
+------------------------------
+- Give the attribute optimizer and starting-class comparison distinct React
+  key namespaces while preserving scenario-based remounts. Previously both
+  siblings used the same key, which could leave obsolete optimizer controls
+  and results in the dialog after a scenario or constraint change.
+- Add a source regression guard against duplicate job keys or mounts.
+- No changes to weapon data, optimization objectives or calculation formulas.
+
 ========================================================================
 END OF CUMULATIVE CHANGELOG
 ========================================================================

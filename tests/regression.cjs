@@ -644,3 +644,14 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   assert(opt.compareStartingClasses({weapon:onlyDex,scenario,investment:impossible,locked:[]}).every(r=>!r.result&&!r.best));
   console.log('PASS: automatic Rune Level budgets, non-offensive targets, class-specific budgets, rune protection, caps, invalid targets, settings and manual fallback.');
 }
+
+// Keep sibling optimizer jobs in separate React key namespaces so scenario
+// changes cannot leave an obsolete job mounted through duplicate keys.
+{
+  const source=fs.readFileSync(path.join(root,'src/app/weaponTable/AttributeOptimizer.tsx'),'utf8');
+  assert.equal((source.match(/<OptimizerJob\b/g)||[]).length,1);
+  assert.equal((source.match(/<StartingClassComparison\b/g)||[]).length,1);
+  assert(source.includes('<OptimizerJob key={"optimizer:"+jobKey}'));
+  assert(source.includes('<StartingClassComparison key={"class-comparison:"+jobKey}'));
+  console.log('PASS: distinct React keys for optimizer and starting-class comparison (source guard).');
+}
