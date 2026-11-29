@@ -396,6 +396,25 @@ Optional calculator help tooltips
 - Use lightweight native hover titles to avoid adding a tooltip component
   for every table cell. Retain existing numerical scaling tooltips and hints.
 
+In-app simple and advanced tutorials
+------------------------------------
+- Add two optional tutorial buttons immediately below the main header.
+- Simple tutorial provides six guided steps, progress, step selection and
+  Back/Next navigation, from entering stats to weapon optimization and sharing.
+- Advanced tutorial provides 17 searchable topics covering calculator inputs,
+  filters, damage and casting formulas, status, effective weapon properties,
+  scaling colours and caps, class/rune floors, Rune Level budgets, percentage
+  priorities, full optimization, locks, undo, tied allocations, class ranking,
+  analysis, comparisons, CSV, customization, persistence and performance.
+- Explain calculator limitations, rounding, budget versus theoretical scaling
+  efficiency, and the distinction between AR and actual combat damage.
+- Use read-only, responsive dialogs with explicit close controls. Opening or
+  navigating a tutorial does not change stats, filters or saved settings.
+- Load tutorial content on demand, independently of the weapon table and
+  calculation workers. No new dependencies or data regeneration required.
+- Add a standalone tutorial content/search test (node tests/tutorial.cjs).
+  Full production build and browser interaction checks remain separate.
+
 ========================================================================
 6. PERFORMANCE AND RESPONSIVENESS
 ========================================================================
@@ -630,6 +649,45 @@ The recorded audit predates final confirmation of historical database
 archiving and public deployment. The final optimizer enhancements have not
 yet been verified on the maintainer's PC. These notes describe the implemented
 local fork, not a claim that every change is already live on GitHub Pages.
+
+Starting class comparison and Rune Level budgets
+------------------------------------------------
+- Add a read-only, on-demand comparison of all 16 starting classes for the
+  selected weapon, affinity, upgrade level, hand setting and scaling priority.
+- Highlight all tied best classes and identify the currently selected class.
+  Show optimal attributes, AR, casting scaling, objective gain and paid points
+  for each feasible class; explain infeasible constraints. Never automatically
+  change the selected class or attributes.
+- Use a common percentage reference across classes for Equal priority, with
+  the existing AR-only and spell-only objectives also supported. Respect
+  class/rune floors, exact and minimum locks and weapon requirements.
+- Run the comparison in a dedicated cancellable worker; invalidate old results
+  when the selected weapon, scenario, priority or constraints change.
+- Add optional automatic offensive-point budgeting from current Rune Level.
+  Subtract starting RL (10 for all 16 classes) and paid levels needed for
+  Vigor, Mind and Endurance minimum targets. Enter these targets without free
+  rune bonuses; class base levels already satisfy lower targets.
+- Manual budgets remain supported. In automatic mode, compare classes at the
+  same Rune Level and non-offensive minimum targets, deriving a separate
+  offensive budget for each class. Cap available points at legal offensive
+  capacity and report impossible reservations. Do not change entered stats.
+- Preserve automatic budget settings in saved/shared configuration through
+  existing validation. Grafted Rune bonuses remain included in entered totals
+  and protected from redistribution, not added twice.
+- Regression tests cover all-class ranking against exhaustive synthetic
+  searches, common percentage baselines, ties, infeasible locks, worker
+  messages, class-specific Rune Level accounting, caps and invalid targets.
+  Final local production and browser validation are required for this update.
+
+Bug reports and maintainer contact
+----------------------------------
+- Add a Report a problem button beside the tutorial controls and a visible
+  bug-report contact section above the calculator footer.
+- Provide the maintainer's Discord username (feint1c) and a clickable email
+  address (feinticesportscoaching@gmail.com) with a prefilled report subject.
+- Explain what information to include when reporting bugs, errors or incorrect
+  values. Contact details are informational; no in-app message collection or
+  automatic transmission is added. No calculator formulas or data are changed.
 
 ========================================================================
 END OF CUMULATIVE CHANGELOG

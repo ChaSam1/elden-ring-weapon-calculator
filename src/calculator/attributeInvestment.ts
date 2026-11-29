@@ -1,9 +1,17 @@
 import { normalizePriority, type InvestmentPriority } from "./jointInvestment.ts";
 import { allAttributes, minimumAttributes, runeAttributeMinimums, type Attribute, type Attributes } from "./attributes.ts";
 
-import { normalizeStartingClass, startingClassMinimums } from "./startingClasses.ts";
+import { getStartingClass, normalizeStartingClass, startingClassMinimums } from "./startingClasses.ts";
 
+export interface LevelBudget {
+  level: number;
+  vigor: number;
+  mind: number;
+  endurance: number;
+}
+export const maxRuneLevel = 722;
 export interface AttributeInvestment {
+  levelBudget?: LevelBudget;
   startingClass: string;
   budget: number | null;
   priority: InvestmentPriority;
@@ -17,7 +25,7 @@ const integer = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, Math.trunc(value))) : fallback;
 export function normalizeInvestment(value: unknown): AttributeInvestment {
   const input = record(value), runes = record(input.graftedRunes);
-  return {
+  const investment: AttributeInvestment = {
     startingClass: normalizeStartingClass(input.startingClass),
     budget: typeof input.budget === "number" && Number.isFinite(input.budget)
       ? integer(input.budget, 0, maxAttributeBudget, 0) : null,
@@ -26,6 +34,27 @@ export function normalizeInvestment(value: unknown): AttributeInvestment {
     graftedRunes: { str: integer(runes.str, 0, 4, 0), dex: integer(runes.dex, 0, 4, 0),
       int: integer(runes.int, 0, 4, 0), fai: integer(runes.fai, 0, 4, 0), arc: integer(runes.arc, 0, 4, 0) },
   };
+  const selected = getStartingClass(investment.startingClass);
+  if (selected && input.levelBudget !== undefined && input.levelBudget !== null && typeof input.levelBudget === "object" && !Array.isArray(input.levelBudget)) {
+    const target = record(input.levelBudget);
+    investment.levelBudget = { level: integer(target.level, selected.level, maxRuneLevel, selected.level),
+      vigor: integer(target.vigor, 0, 99, selected.vigor), mind: integer(target.mind, 0, 99, selected.mind),
+      endurance: integer(target.endurance, 0, 99, selected.endurance) };
+    investment.budget = levelBudgetDetails(investment).budget;
+  }
+  return investment;
+}
+// Non-offensive targets exclude free rune bonuses. They are minimum targets,
+// so classes starting above one need not buy or remove any levels there.
+export function levelBudgetDetails(investment: AttributeInvestment) {
+  const c = getStartingClass(investment.startingClass), target = investment.levelBudget;
+  if (!c || !target) return { earned: 0, reserved: 0, raw: 0, capacity: 0, budget: null as number | null };
+  const earned = target.level - c.level;
+  const reserved = Math.max(0, target.vigor - c.vigor) + Math.max(0, target.mind - c.mind) + Math.max(0, target.endurance - c.endurance);
+  const raw = earned - reserved;
+  const floors = investmentMinimums(investment);
+  const capacity = allAttributes.reduce((n,a) => n + 99 - floors[a], 0);
+  return { earned, reserved, raw, capacity, budget: raw < 0 ? null : Math.min(raw, capacity) };
 }
 export function investmentMinimums(investment?: AttributeInvestment): Attributes {
   return runeAttributeMinimums(investment?.graftedRunesEnabled ? investment.graftedRunes : undefined, startingClassMinimums(investment?.startingClass));

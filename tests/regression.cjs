@@ -571,3 +571,76 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   }finally{delete global.self;}
   console.log('PASS: optimizer worker message contract and error response (Node harness, not browser integration).');
 }
+
+// Starting class comparison must use one fixed reference, not the candidate
+// class's own baseline. Compare all classes against independent enumeration.
+{
+  const opt=load('src/calculator/attributeOptimizer.ts');
+  const investment=inv.normalizeInvestment({startingClass:'hero',budget:3,graftedRunesEnabled:true,graftedRunes:{str:4,dex:4,int:4,fai:4,arc:4}});
+  const current={...inv.investmentMinimums(investment),str:23};
+  const scenario={...classScenario,attributes:current,regularUpgradeLevel:0,specialUpgradeLevel:0,twoHanding:false,disableTwoHandingAttackPowerBonus:true};
+  const get=(w,stats)=>calc.default({...batch.attackOptions(w,scenario),attributes:stats,investedAttributes:stats,skipScalingEfficiency:true});
+  const holy=calc.AttackPowerType.HOLY;
+  const dual={...hybridWeapon,incantationTool:true,attributeScaling:[{str:1,int:1,fai:1}],attackElementCorrect:{...hybridWeapon.attackElementCorrect,[holy]:{fai:true}},calcCorrectGraphs:{...hybridWeapon.calcCorrectGraphs,[holy]:flatLinear}};
+  const nonlinear={...dual,attackElementInfluence:{[phys]:{str:.25}}};
+  for(const weapon of [hybridWeapon,dual,nonlinear,onlyDex])for(const priority of ['equal','ar','spell']){
+    const request={weapon,scenario,investment:{...investment,priority},locked:[],minimumLocks:{dex:15}};
+    const original=structuredClone(request),progress=[];
+    const rows=opt.compareStartingClasses(request,p=>progress.push(p));
+    assert.deepEqual(request,original);
+    assert.equal(rows.length,16);assert.equal(new Set(rows.map(r=>r.id)).size,16);
+    assert.equal(progress[0].completed,0);assert.equal(progress.at(-1).completed,15);
+    const objective=opt.makeOptimizerObjective(weapon,get(weapon,current),priority);
+    const scores=[];
+    for(const row of rows){
+      const config={...investment,startingClass:row.id};const floors=inv.investmentMinimums(config);
+      const stats={...floors};let max=-Infinity;
+      const enumerate=(i,left)=>{
+        if(i===5){const r=get(weapon,stats);if(!r.ineffectiveAttributes.length&&stats.dex>=15)max=Math.max(max,objective.score(opt.optimizerMetrics(weapon,r)));return;}
+        const a=calc.allAttributes[i];for(let k=0;k<=left;k++){stats[a]=floors[a]+k;enumerate(i+1,left-k);}
+      };enumerate(0,3);
+      if(!Number.isFinite(max)){assert(!row.result);assert(row.reason);continue;}
+      assert(row.result,row.id);assert(Math.abs(row.result.objectiveGain-max)<1e-7,`${row.id}/${priority}`);
+      assert(inv.validOptimizerAllocation(row.result.stats,config));assert.deepEqual(row.result.current,objective.current);scores.push(max);
+    }
+    const best=Math.max(...scores);assert(rows[0].best);
+    for(const row of rows)assert.equal(row.best,!!row.result&&Math.abs(row.result.objectiveGain-best)<=1e-7);
+  }
+  const locked=opt.compareStartingClasses({weapon:onlyDex,scenario,investment,locked:['int']});
+  assert(locked.find(r=>r.id==='astrologer').reason);assert(locked.find(r=>r.id==='hero').result);
+  const tied=opt.compareStartingClasses({weapon:{...onlyDex,attributeScaling:[{}],attackElementCorrect:{[phys]:{}}},scenario,investment,locked:[]});
+  assert.equal(tied.filter(r=>r.best).length,16);
+  assert.throws(()=>opt.compareStartingClasses({weapon:onlyDex,scenario,investment:{...investment,budget:0},locked:[]}),/correct/);
+  const messages=[];global.self={postMessage:m=>messages.push(structuredClone(m)),onmessage:null};
+  try{load('src/app/weaponTable/classComparison.worker.ts');self.onmessage({data:{weapon:onlyDex,scenario,investment,locked:[]}});assert.equal(messages.at(-1).kind,'result');assert.equal(messages.at(-1).rows.length,16);}finally{delete global.self;}
+  console.log('PASS: all-class comparison versus brute-force, shared percentage baseline, three priorities, nonlinear/dual casting, ties, infeasible locks, immutable settings and worker contract.');
+}
+
+// Rune Level budgets reserve non-offensive points independently per class.
+{
+  const opt=load('src/calculator/attributeOptimizer.ts');
+  const levelBudget={level:150,vigor:60,mind:15,endurance:30};
+  const config=inv.normalizeInvestment({startingClass:'hero',budget:999,levelBudget,graftedRunesEnabled:true,graftedRunes:{str:4,dex:4,int:4,fai:4,arc:4}});
+  assert.equal(config.budget,72); // 140 earned - (45+6+17)
+  assert.equal(inv.levelBudgetDetails(config).reserved,68);
+  assert.equal(inv.normalizeInvestment({...config,startingClass:'astrologer'}).budget,71); // 49+0+20
+  assert.equal(inv.normalizeInvestment({...config,graftedRunesEnabled:false}).budget,72);
+  assert.deepEqual(inv.normalizeInvestment(config),config);
+  assert.deepEqual(settings.normalizeAppPatch({attributeInvestment:config},['reforged'],new Set([0])).attributeInvestment,config);
+  assert.equal(inv.normalizeInvestment({...config,levelBudget:{...levelBudget,level:10}}).budget,null);
+  const capped=inv.normalizeInvestment({...config,levelBudget:{level:722,vigor:0,mind:0,endurance:0}});
+  assert.equal(capped.budget,423); // 495 - Hero 52 - 20 rune points
+  assert.equal(inv.normalizeInvestment({...config,levelBudget:undefined,budget:98}).budget,98);
+  assert.equal(inv.normalizeInvestment({...config,startingClass:'wretch',levelBudget:{level:10,vigor:10,mind:10,endurance:10}}).budget,0);
+  const small=inv.normalizeInvestment({...config,levelBudget:{level:14,vigor:15,mind:9,endurance:13}});
+  const scenario={...classScenario,attributes:inv.investmentMinimums(small),regularUpgradeLevel:0,specialUpgradeLevel:0,twoHanding:false};
+  const rows=opt.compareStartingClasses({weapon:onlyDex,scenario,investment:small,locked:[]});
+  assert.equal(rows.length,16);
+  assert.equal(rows.find(r=>r.id==='hero').result.budget,4);
+  assert(rows.find(r=>r.id==='astrologer').reason);
+  for(const r of rows){const c=inv.normalizeInvestment({...small,startingClass:r.id});if(r.result){assert.equal(r.result.budget,c.budget);assert(inv.validOptimizerAllocation(r.result.stats,c));}else if(c.budget===null)assert.match(r.reason,/non-offensive/);}
+  assert(rows.some(r=>r.best));
+  const impossible=inv.normalizeInvestment({...small,levelBudget:{level:10,vigor:99,mind:99,endurance:99}});
+  assert(opt.compareStartingClasses({weapon:onlyDex,scenario,investment:impossible,locked:[]}).every(r=>!r.result&&!r.best));
+  console.log('PASS: automatic Rune Level budgets, non-offensive targets, class-specific budgets, rune protection, caps, invalid targets, settings and manual fallback.');
+}

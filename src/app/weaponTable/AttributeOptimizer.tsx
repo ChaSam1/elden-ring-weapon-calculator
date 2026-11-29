@@ -8,6 +8,7 @@ import { investmentMinimums, validOptimizerAllocation, type AttributeInvestment 
 import { attackOptions } from "../../calculator/weaponBatch.ts";
 import { optimizerTradeoffs, percentGain, type OptimizerContext, type OptimizerRequest, type OptimizerResponse, type OptimizerResult } from "../../calculator/attributeOptimizer.ts";
 import { useHelpTitle } from "../controlHelp.ts";
+import { StartingClassComparison } from "./StartingClassComparison.tsx";
 import { damageTypeLabels } from "../uiUtils.ts";
 
 export interface OptimizerToolsProps {
@@ -120,6 +121,7 @@ export function AttributeOptimizer({weapon,optimizerContext,onApplyOptimized,onO
     </Box>
     {canUndoOptimization&&<Button variant="outlined" onClick={onUndoOptimization}>Undo last attribute optimization</Button>}
     {ar||spell?<OptimizerJob key={jobKey} request={request} onApply={onApplyOptimized}/>:<Alert severity="info">This weapon has neither AR nor casting scaling to optimize.</Alert>}
+    {(ar||spell)&&<StartingClassComparison key={jobKey} request={request}/>}
     <Typography variant="caption" color="text.secondary">Exact within the calculator model, not actual combat DPS. Additive scaling uses dynamic programming; nonlinear influence scaling checks all legal allocations. Changes to the scenario or locks invalidate results. Undo restores the last applied allocation in this session, until manual stat edits, reset, or investment settings changes. The table&apos;s colour guidance stays a separate fast, bounded search.</Typography>
   </Box>;
 }

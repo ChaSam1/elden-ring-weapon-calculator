@@ -2,8 +2,9 @@ import getWeaponAttack, { adjustAttributesForTwoHanding, type Weapon, type Weapo
 import { allAttributes, type Attribute, type Attributes } from "./attributes.ts";
 import { allDamageTypes, allStatusTypes, AttackPowerType } from "./attackPowerTypes.ts";
 import { availablePriority, objectiveAvailability, type InvestmentPriority } from "./jointInvestment.ts";
-import { investmentMinimums, validOptimizerAllocation, type AttributeInvestment } from "./attributeInvestment.ts";
+import { investmentMinimums, normalizeInvestment, validOptimizerAllocation, type AttributeInvestment } from "./attributeInvestment.ts";
 import { attackOptions, type AttackScenario } from "./weaponBatch.ts";
+import { startingClasses } from "./startingClasses.ts";
 
 export interface OptimizerContext {
   scenario: AttackScenario;
@@ -73,12 +74,19 @@ export function optimizerTradeoffs(weapon: Weapon, scenario: AttackScenario, att
 
 // Exact for the calculator model: additive damage/casting channels are separable
 // once requirements are satisfied; influence-clamped channels are not assumed additive.
+class InfeasibleClassError extends Error {}
 export function optimizeAttributes(request: OptimizerRequest, progress: (checked:number)=>void=()=>undefined): OptimizerResult {
+  return optimizeAllocation(request,progress,false);
+}
+
+// A class comparison keeps the original scenario as its common scoring
+// reference even when that reference is not legal for a different class.
+function optimizeAllocation(request: OptimizerRequest, progress: (checked:number)=>void, compareClass:boolean): OptimizerResult {
   const {weapon,scenario,investment,locked,minimumLocks={}}=request;
   const currentStats=scenario.attributes;
   const budget=investment.budget;
   if(budget===null) throw Error("Enable the attribute point budget first.");
-  if(!validOptimizerAllocation(currentStats,investment)) throw Error("Correct the current class/rune minimums or over-budget allocation first.");
+  if(!compareClass&&!validOptimizerAllocation(currentStats,investment)) throw Error("Correct the current class/rune minimums or over-budget allocation first.");
   const options=attackOptions(weapon,scenario);
   const evaluate=(attributes:Attributes)=>getWeaponAttack({...options,attributes,investedAttributes:attributes,skipScalingEfficiency:true});
   const baseline=evaluate(currentStats);
@@ -92,17 +100,17 @@ export function optimizeAttributes(request: OptimizerRequest, progress: (checked
       min[a]=Math.max(min[a],requested);
     }
     if(locked.includes(a)){
-      if(currentStats[a]<min[a])throw Error(`${a.toUpperCase()} exact lock is below its requested minimum.`);
+      if(currentStats[a]<min[a])throw new InfeasibleClassError(`${a.toUpperCase()} exact lock is below its requested minimum.`);
       min[a]=upper[a]=currentStats[a];
     }
     while(min[a]<=upper[a] && adjustAttributesForTwoHanding({weapon,attributes:min,twoHanding:options.twoHanding})[a]<(weapon.requirements[a]??0)) min[a]++;
-    if(min[a]>upper[a]) throw Error(`Cannot meet ${a.toUpperCase()} requirements with the selected locks or attribute limit.`);
+    if(min[a]>upper[a]) throw new InfeasibleClassError(`Cannot meet ${a.toUpperCase()} requirements with the selected locks or attribute limit.`);
   }
   const extra=budget+sum(floors)-sum(min);
-  if(extra<0) throw Error("Not enough paid points to meet this weapon's requirements and locks.");
-  const currentLegal=!baseline.ineffectiveAttributes.length&&allAttributes.every(a=>currentStats[a]>=min[a]&&currentStats[a]<=upper[a]);
+  if(extra<0) throw new InfeasibleClassError("Not enough paid points to meet this weapon's requirements and locks.");
+  const currentLegal=validOptimizerAllocation(currentStats,investment)&&!baseline.ineffectiveAttributes.length&&allAttributes.every(a=>currentStats[a]>=min[a]&&currentStats[a]<=upper[a]);
   const floorResult=evaluate(min);
-  if(floorResult.ineffectiveAttributes.length) throw Error("No legal requirement-satisfying minimum allocation.");
+  if(floorResult.ineffectiveAttributes.length) throw new InfeasibleClassError("No legal requirement-satisfying minimum allocation.");
   const score=(r:WeaponAttackResult)=>{
     const value=objective.score(optimizerMetrics(weapon,r));
     if(!Number.isFinite(value)) throw Error("Invalid scaling data for this weapon.");
@@ -199,4 +207,41 @@ export function optimizeAttributes(request: OptimizerRequest, progress: (checked
   // A normalized objective has current index 100, optimum index 100+gain.
   return {stats:best.stats,alternatives,minimums:min,current:objective.current,optimal,priority:objective.priority,useAR:objective.useAR,useSpell:objective.useSpell,
     objectiveGain:gain,efficiency:!currentLegal?undefined:100/(1+Math.max(0,gain)/100),paidPoints:sum(best.stats)-sum(floors),budget,method:additive?"dynamic programming":"exhaustive search",checked};
+}
+
+export interface ClassComparisonRow {
+  id: string;
+  label: string;
+  result?: OptimizerResult;
+  reason?: string;
+  best: boolean;
+}
+export interface ClassComparisonProgress { completed: number; total: number; label: string; checked: number; }
+export type ClassComparisonResponse = { kind: "progress"; progress: ClassComparisonProgress } | { kind: "result"; rows: ClassComparisonRow[] } | { kind: "error"; message: string };
+
+// Manual mode: same paid offensive budget. Level mode: same RL and minimum
+// non-offensive targets, with each class receiving its own derived budget.
+export function compareStartingClasses(request: OptimizerRequest, report: (progress: ClassComparisonProgress)=>void=()=>undefined): ClassComparisonRow[] {
+  if(!request.investment.levelBudget&&!validOptimizerAllocation(request.scenario.attributes,request.investment)) throw Error("Enable the budget and correct the current allocation first.");
+  const rows: ClassComparisonRow[]=[];
+  let checked=0;
+  for(const c of startingClasses){
+    const row: ClassComparisonRow={id:c.id,label:c.label,best:false};
+    const send=(count:number)=>report({completed:rows.length,total:startingClasses.length,label:c.label,checked:checked+count});
+    send(0);
+    try {
+      const investment=normalizeInvestment({...request.investment,startingClass:c.id});
+      if(investment.budget===null) throw new InfeasibleClassError("Not enough earned levels for the non-offensive targets.");
+      row.result=optimizeAllocation({...request,investment},send,true);
+      checked+=row.result.checked;
+    }catch(error){
+      // Do not rank a partial search if an unexpected engine failure occurs.
+      if(!(error instanceof InfeasibleClassError))throw error;
+      row.reason=error.message;
+    }
+    rows.push(row);
+  }
+  const maximum=Math.max(...rows.flatMap(r=>r.result?[r.result.objectiveGain]:[]));
+  for(const row of rows)row.best=!!row.result&&Math.abs(row.result.objectiveGain-maximum)<=1e-7;
+  return rows.sort((a,b)=> (b.result?.objectiveGain??-Infinity)-(a.result?.objectiveGain??-Infinity)||a.label.localeCompare(b.label));
 }

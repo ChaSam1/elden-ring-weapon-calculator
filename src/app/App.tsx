@@ -31,8 +31,10 @@ import regulationVersions from "./regulationVersions.tsx";
 import useWeapons from "./useWeapons.ts";
 import useAppState from "./useAppState.ts";
 import AppBar from "./AppBar.tsx";
+import TutorialButtons from "./tutorials/TutorialButtons.tsx";
 import WeaponTypePicker from "./WeaponTypePicker.tsx";
 import AffinityPicker from "./AffinityPicker.tsx";
+import { BugReportContact } from "./BugReportContact.tsx";
 import Footer from "./Footer.tsx";
 import MiscFilterPicker from "./MiscFilterPicker.tsx";
 import WeaponPicker, { makeWeaponOptionsFromWeapon } from "./WeaponPicker.tsx";
@@ -365,6 +367,7 @@ export default function App() {
         menuOpen={isMobile ? menuOpenMobile : menuOpen}
         onMenuOpenChanged={onMenuOpenChanged}
       />
+      <TutorialButtons />
 
       <Divider />
 
@@ -471,6 +474,7 @@ export default function App() {
           {canUndoOptimization&&<Box><Button variant="outlined" size="small" onClick={undoOptimization}>Undo last attribute optimization</Button></Box>}
           {mainContent}
 
+          <BugReportContact />
           <Footer />
         </Box>
       </Box>
