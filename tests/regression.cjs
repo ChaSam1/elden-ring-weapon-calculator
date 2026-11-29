@@ -440,7 +440,7 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   const get=(w,stats)=>calc.default({...batch.attackOptions(w,scenario),attributes:stats,investedAttributes:stats,skipScalingEfficiency:true});
   const rawAR=r=>calc.allDamageTypes.reduce((n,t)=>n+(r.attackPower[t]??0),0);
   const relative=(v,b)=>100*(v-b)/Math.max(1,Math.abs(b));
-  function brute(w,config,locks){
+  function brute(w,config,locks,minimumLocks={}){
     const reference=get(w,current), ar=rawAR(reference)>0, channels=[...(w.sorceryTool?[magic]:[]),...(w.incantationTool?[holy]:[])];
     const arOn=ar&&(config.priority!=='spell'||!channels.length), spellOn=channels.length>0&&(config.priority!=='ar'||!ar);
     const score=r=>((arOn?relative(rawAR(r),rawAR(reference)):0)+(spellOn?channels.reduce((n,t)=>n+relative(r.spellScaling[t],reference.spellScaling[t]),0)/channels.length:0))/(Number(arOn)+Number(spellOn));
@@ -451,7 +451,7 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
       const a=calc.allAttributes[i];
       for(let k=0;k<=left;k++){
         attrs[a]=floors[a]+k;
-        if(attrs[a]>99||locks.includes(a)&&attrs[a]!==current[a])continue;
+        if(attrs[a]>99||attrs[a]<(minimumLocks[a]??0)||locks.includes(a)&&attrs[a]!==current[a])continue;
         enumerate(i+1,left-k);
       }
     }
@@ -492,6 +492,67 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   assert.deepEqual(allLocked.stats,capped);
   assert.equal(allLocked.objectiveGain,0);
   console.log('PASS: exact budget optimizer versus brute-force oracle, three percentage priorities, dual casting, nonlinear influence, class/rune floors, locks, requirements, invalid budgets and stat caps.');
+  // Custom minimums are lower bounds, not exact locks. A formerly feasible
+  // current allocation may violate a newly imposed floor.
+  const minimumLocks={int:current.int+1};
+  for(const w of [hybridWeapon,dual,nonlinear])for(const priority of ['equal','ar','spell']){
+    const config={...investment,priority};
+    const result=opt.optimizeAttributes({weapon:w,scenario,investment:config,locked:[],minimumLocks});
+    assert(result.stats.int>=minimumLocks.int);
+    assert.equal(result.minimums.int,minimumLocks.int);
+    assert.equal(result.efficiency,undefined);
+    assert(Math.abs(result.objectiveGain-brute(w,config,[],minimumLocks))<1e-7);
+    const ref=opt.makeOptimizerObjective(w,get(w,current),priority);
+    for(const stats of result.alternatives){
+      assert(opt.validOptimizerAllocation(stats,config));
+      assert(stats.int>=minimumLocks.int);
+      assert(Math.abs(ref.score(opt.optimizerMetrics(w,get(w,stats)))-result.objectiveGain)<=1e-7);
+    }
+  }
+  assert.throws(()=>opt.optimizeAttributes({weapon:hybridWeapon,scenario,investment,locked:['int'],minimumLocks}),/exact lock/);
+  assert.throws(()=>opt.optimizeAttributes({weapon:hybridWeapon,scenario,investment,locked:[],minimumLocks:{int:99}}),/Not enough/);
+  assert.throws(()=>opt.optimizeAttributes({weapon:hybridWeapon,scenario,investment,locked:[],minimumLocks:{int:3.5}}),/Invalid minimum/);
+  const canIncrease=opt.optimizeAttributes({weapon:hybridWeapon,scenario,investment:{...investment,priority:'ar'},locked:[],minimumLocks:{str:floors.str+1}});
+  assert(canIncrease.stats.str>floors.str+1);
+  // Flat objective with many ties: verify all returned plans, including
+  // nonlinear paths and budget/lock legality. Never promise all ties.
+  const neutral={...onlyAR,requirements:{},attributeScaling:[{}],attackElementCorrect:{[phys]:{}},attackElementInfluence:undefined};
+  for(const w of [neutral,{...neutral,attackElementInfluence:{[phys]:{str:0.5}}}]){
+    const config={...investment,priority:'ar'};
+    const result=opt.optimizeAttributes({weapon:w,scenario,investment:config,locked:['int']});
+    assert.deepEqual(result.stats,current);
+    assert(result.alternatives.length>0&&result.alternatives.length<=4);
+    const keys=new Set([JSON.stringify(result.stats)]);
+    for(const stats of result.alternatives){
+      assert(!keys.has(JSON.stringify(stats)));keys.add(JSON.stringify(stats));
+      assert.equal(stats.int,current.int);
+      assert(opt.validOptimizerAllocation(stats,config));
+      assert(Math.abs(rawAR(get(w,stats))-rawAR(get(w,result.stats)))<1e-7);
+    }
+  }
+  // The comparison uses exactly the ordinary weapon engine and the table's
+  // existing effective-stat conventions, including real status buildup.
+  const comparisonWeapon=weapons[10];
+  for(const stats of [current,arResult.stats,spellResult.stats]){
+    const result=get(comparisonWeapon,stats),row=[comparisonWeapon,result];
+    const m=opt.optimizerTradeoffs(comparisonWeapon,scenario,stats);
+    assert.equal(m.ar,insights.totalAR(result));
+    assert.equal(m.poise,insights.effectivePoise(row));
+    assert.equal(m.critical,insights.effectiveCrit(row));
+    assert.equal(m.stamina,insights.effectiveStamina(row)*100);
+    for(const status of m.statuses)assert.equal(status.value,result.attackPower[status.type]??0);
+  }
+  const undo=load('src/calculator/optimizerUndo.ts');
+  const history=undo.makeOptimizationUndo(current,arResult.stats);
+  assert(history);
+  assert(undo.canUndoAllocation(history,arResult.stats,investment));
+  assert(!undo.canUndoAllocation(history,current,investment));
+  assert(!undo.canUndoAllocation(history,arResult.stats,{...investment,budget:0}));
+  assert.equal(undo.makeOptimizationUndo(current,current),undefined);
+  assert.deepEqual(history.before,current);
+  assert.notEqual(history.before,current);
+  assert.deepEqual(settings.normalizeReforgedAppPatch({optimizationUndo:history},new Set([0])),{});
+  console.log('PASS: minimum locks versus brute-force, tied alternatives, exact-lock conflicts, comparison metrics and undo guards.');
 }
 // Verify the standalone worker's serializable message contract in a Node harness.
 {

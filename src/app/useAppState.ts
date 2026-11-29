@@ -1,3 +1,4 @@
+import { canUndoAllocation, makeOptimizationUndo, sameAllocation, type OptimizationUndo } from "../calculator/optimizerUndo.ts";
 import { useEffect, useMemo, useState } from "react";
 import { type Attribute, type Attributes, WeaponType } from "../calculator/calculator.ts";
 import type { SortBy } from "../search/sortWeapons.ts";
@@ -11,6 +12,7 @@ import { readJSON, writeSetting } from "./settingsValidation.ts";
 export interface AppState {
   readonly regulationVersionName: RegulationVersionName;
   readonly attributes: Attributes;
+  readonly optimizationUndo?: OptimizationUndo;
   readonly attributeInvestment: AttributeInvestment;
   readonly twoHanding: boolean;
   readonly upgradeLevel: number;
@@ -33,6 +35,7 @@ export interface AppState {
 interface UpdateAppState extends AppState {
   setAttribute(attribute: Attribute, value: number): void;
   applyOptimizedAttributes(stats: Attributes): void;
+  undoOptimization(): void;
   setAttributeInvestment(value: AttributeInvestment): void;
   resetOffensiveAttributes(): void;
   setTwoHanding(twoHanding: boolean): void;
@@ -93,7 +96,9 @@ function getInitialAppState() {
 }
 
 function onAppStateChanged(appState: AppState) {
-  writeSetting("appState", JSON.stringify(appState));
+  const stored={...appState};
+  delete stored.optimizationUndo;
+  writeSetting("appState", JSON.stringify(stored));
   clearSharedConfig();
 }
 
@@ -115,6 +120,7 @@ export default function useAppState() {
       setAttribute(attribute, value) {
         setAppState((prevAppState) => ({
           ...prevAppState,
+          optimizationUndo: undefined,
           attributes: {
   ...prevAppState.attributes,
   [attribute]: Number.isFinite(value) ? Math.max(investmentMinimums(prevAppState.attributeInvestment)[attribute], Math.min(maxInvestedAttribute(prevAppState.attributes, prevAppState.attributeInvestment, attribute), Math.trunc(value))) : prevAppState.attributes[attribute],
@@ -122,13 +128,18 @@ export default function useAppState() {
         }));
       },
       applyOptimizedAttributes(stats) {
-        setAppState(prev => validOptimizerAllocation(stats, prev.attributeInvestment) ? { ...prev, attributes: {...stats} } : prev);
+        setAppState(prev => validOptimizerAllocation(stats, prev.attributeInvestment)&&!sameAllocation(prev.attributes,stats)
+          ? { ...prev, attributes: {...stats}, optimizationUndo: makeOptimizationUndo(prev.attributes,stats) } : prev);
+      },
+      undoOptimization() {
+        setAppState(prev => canUndoAllocation(prev.optimizationUndo,prev.attributes,prev.attributeInvestment)&&prev.optimizationUndo
+          ? { ...prev, attributes:{...prev.optimizationUndo.before}, optimizationUndo:undefined } : prev);
       },
       setAttributeInvestment(value) {
-        setAppState(prev => ({ ...prev, attributeInvestment: normalizeInvestment(value) }));
+        setAppState(prev => ({ ...prev, attributeInvestment: normalizeInvestment(value), optimizationUndo:undefined }));
       },
       resetOffensiveAttributes() {
-        setAppState(prev => ({ ...prev, attributes: investmentMinimums(prev.attributeInvestment) }));
+        setAppState(prev => ({ ...prev, attributes: investmentMinimums(prev.attributeInvestment), optimizationUndo:undefined }));
       },
       setTwoHanding(twoHanding) {
         setAppState((prevAppState) => ({ ...prevAppState, twoHanding }));
@@ -185,5 +196,5 @@ export default function useAppState() {
     [],
   );
 
-  return useMemo(() => ({ ...appState, ...changeHandlers }), [appState, changeHandlers]);
+  return useMemo(() => ({ ...appState, ...changeHandlers, canUndoOptimization:canUndoAllocation(appState.optimizationUndo,appState.attributes,appState.attributeInvestment) }), [appState, changeHandlers]);
 }

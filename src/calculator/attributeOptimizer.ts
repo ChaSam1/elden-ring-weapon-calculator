@@ -1,6 +1,6 @@
 import getWeaponAttack, { adjustAttributesForTwoHanding, type Weapon, type WeaponAttackResult } from "./calculator.ts";
 import { allAttributes, type Attribute, type Attributes } from "./attributes.ts";
-import { allDamageTypes, AttackPowerType } from "./attackPowerTypes.ts";
+import { allDamageTypes, allStatusTypes, AttackPowerType } from "./attackPowerTypes.ts";
 import { availablePriority, objectiveAvailability, type InvestmentPriority } from "./jointInvestment.ts";
 import { investmentMinimums, validOptimizerAllocation, type AttributeInvestment } from "./attributeInvestment.ts";
 import { attackOptions, type AttackScenario } from "./weaponBatch.ts";
@@ -12,10 +12,12 @@ export interface OptimizerContext {
 export interface OptimizerRequest extends OptimizerContext {
   weapon: Weapon;
   locked: Attribute[];
+  minimumLocks?: Partial<Attributes>;
 }
 export interface OptimizerMetrics { ar: number; sorcery?: number; incantation?: number; }
 export interface OptimizerResult {
   stats: Attributes;
+  alternatives: Attributes[];
   minimums: Attributes;
   current: OptimizerMetrics;
   optimal: OptimizerMetrics;
@@ -31,6 +33,8 @@ export interface OptimizerResult {
 }
 export type OptimizerResponse = { kind: "progress"; checked: number } | { kind: "result"; result: OptimizerResult } | { kind: "error"; message: string };
 const EPS = 1e-9;
+const MAX_TIES = 5;
+const sameStats = (a: Attributes,b: Attributes) => allAttributes.every(k=>a[k]===b[k]);
 const sum = (stats: Attributes) => allAttributes.reduce((n,a) => n+stats[a],0);
 const distance = (a: Attributes,b: Attributes) => allAttributes.reduce((n,k) => n+Math.abs(a[k]-b[k]),0);
 export function optimizerMetrics(weapon: Weapon, result: WeaponAttackResult): OptimizerMetrics {
@@ -54,10 +58,23 @@ export function makeOptimizerObjective(weapon: Weapon, baseline: WeaponAttackRes
 }
 export { validOptimizerAllocation } from "./attributeInvestment.ts";
 
+// Read-only comparison of the actual engine outputs; these metrics never
+// change the optimization objective. Values follow the main table conventions.
+export function optimizerTradeoffs(weapon: Weapon, scenario: AttackScenario, attributes: Attributes) {
+  const r=getWeaponAttack({...attackOptions(weapon,scenario),attributes,investedAttributes:attributes,skipScalingEfficiency:true});
+  return {
+    ...optimizerMetrics(weapon,r),
+    poise:weapon.poise*10*(r.attributeBonusMultipliers?.poise??1),
+    critical:(100+weapon.crit)*(r.attributeBonusMultipliers?.critical??1),
+    stamina:weapon.stamCost*(r.attributeBonusMultipliers?.staminaCost??1)*100,
+    statuses:allStatusTypes.map(type=>({type,value:r.attackPower[type]??0})),
+  };
+}
+
 // Exact for the calculator model: additive damage/casting channels are separable
 // once requirements are satisfied; influence-clamped channels are not assumed additive.
 export function optimizeAttributes(request: OptimizerRequest, progress: (checked:number)=>void=()=>undefined): OptimizerResult {
-  const {weapon,scenario,investment,locked}=request;
+  const {weapon,scenario,investment,locked,minimumLocks={}}=request;
   const currentStats=scenario.attributes;
   const budget=investment.budget;
   if(budget===null) throw Error("Enable the attribute point budget first.");
@@ -69,12 +86,21 @@ export function optimizeAttributes(request: OptimizerRequest, progress: (checked
   const floors=investmentMinimums(investment), min={...floors};
   const upper:Attributes={str:99,dex:99,int:99,fai:99,arc:99};
   for(const a of allAttributes){
-    if(locked.includes(a)) min[a]=upper[a]=currentStats[a];
+    const requested=minimumLocks[a];
+    if(requested!==undefined){
+      if(!Number.isInteger(requested)||requested<0||requested>99)throw Error(`Invalid minimum for ${a.toUpperCase()}.`);
+      min[a]=Math.max(min[a],requested);
+    }
+    if(locked.includes(a)){
+      if(currentStats[a]<min[a])throw Error(`${a.toUpperCase()} exact lock is below its requested minimum.`);
+      min[a]=upper[a]=currentStats[a];
+    }
     while(min[a]<=upper[a] && adjustAttributesForTwoHanding({weapon,attributes:min,twoHanding:options.twoHanding})[a]<(weapon.requirements[a]??0)) min[a]++;
     if(min[a]>upper[a]) throw Error(`Cannot meet ${a.toUpperCase()} requirements with the selected locks or attribute limit.`);
   }
   const extra=budget+sum(floors)-sum(min);
   if(extra<0) throw Error("Not enough paid points to meet this weapon's requirements and locks.");
+  const currentLegal=!baseline.ineffectiveAttributes.length&&allAttributes.every(a=>currentStats[a]>=min[a]&&currentStats[a]<=upper[a]);
   const floorResult=evaluate(min);
   if(floorResult.ineffectiveAttributes.length) throw Error("No legal requirement-satisfying minimum allocation.");
   const score=(r:WeaponAttackResult)=>{
@@ -88,26 +114,39 @@ export function optimizeAttributes(request: OptimizerRequest, progress: (checked
   type Candidate={stats:Attributes;score:number};
   let best:Candidate|undefined, checked=0;
   const better=(candidate:Candidate,old:Candidate|undefined)=>!old||candidate.score>old.score+EPS||Math.abs(candidate.score-old.score)<=EPS&&distance(candidate.stats,currentStats)<distance(old.stats,currentStats);
-  const record=(candidate:Candidate)=>{if(better(candidate,best))best=candidate;};
+  // Retain only a small number of distinct tied paths at each DP state.
+  // The best path is still exact; the displayed alternatives are samples.
+  const retain=(list:Candidate[],candidate:Candidate):Candidate[]=>{
+    if(list.some(c=>sameStats(c.stats,candidate.stats)))return list;
+    if(list.length&&candidate.score<list[0].score-EPS)return list;
+    const maximum=Math.max(candidate.score,list[0]?.score??-Infinity);
+    return [...list,candidate].filter(c=>c.score>=maximum-EPS)
+      .sort((a,b)=>b.score-a.score||distance(a.stats,currentStats)-distance(b.stats,currentStats)).slice(0,MAX_TIES);
+  };
+  let tied:Candidate[]=[];
+  const record=(candidate:Candidate)=>{
+    if(better(candidate,best))best=candidate;
+    tied=retain(tied,candidate);
+  };
   const tick=()=>{checked++;if(checked%32768===0)progress(checked);};
   // Current legal allocation is always a candidate, so we never recommend a worse score.
-  if(!baseline.ineffectiveAttributes.length) record({stats:{...currentStats},score:0});
+  if(currentLegal) record({stats:{...currentStats},score:0});
   if(additive){
-    let dp=new Map<number,Candidate>([[0,{stats:{...min},score:base}]]);
+    let dp=new Map<number,Candidate[]>([[0,[{stats:{...min},score:base}]]]);
     let predictedCurrent=base;
     for(const a of allAttributes){
       const gains=Array.from({length:Math.min(extra,upper[a]-min[a])+1},(_,k)=>score(evaluate({...min,[a]:min[a]+k}))-base);
-      if(!baseline.ineffectiveAttributes.length)predictedCurrent+=gains[currentStats[a]-min[a]];
-      const next=new Map<number,Candidate>();
-      for(const [used,state] of dp)for(let k=0;k<gains.length&&used+k<=extra;k++){
+      if(currentLegal)predictedCurrent+=gains[currentStats[a]-min[a]];
+      const next=new Map<number,Candidate[]>();
+      for(const [used,states] of dp)for(const state of states)for(let k=0;k<gains.length&&used+k<=extra;k++){
         const candidate={stats:{...state.stats,[a]:min[a]+k},score:state.score+gains[k]};
-        tick();if(better(candidate,next.get(used+k)))next.set(used+k,candidate);
+        tick();next.set(used+k,retain(next.get(used+k)??[],candidate));
       }
       dp=next;
     }
-    if(!baseline.ineffectiveAttributes.length&&(!Number.isFinite(predictedCurrent)||Math.abs(predictedCurrent)>1e-7))throw Error("Additive model verification failed at the current allocation.");
+    if(currentLegal&&(!Number.isFinite(predictedCurrent)||Math.abs(predictedCurrent)>1e-7))throw Error("Additive model verification failed at the current allocation.");
     // At most the budget, not necessarily every point if extra points do not help.
-    for(const c of dp.values())record(c);
+    for(const states of dp.values())for(const c of states)record(c);
   }else{
     // Exact engine evaluations for nonlinear influence clamps. Run only inside the
     // dedicated cancellable worker; avoid main-thread fallback for long searches.
@@ -125,7 +164,7 @@ export function optimizeAttributes(request: OptimizerRequest, progress: (checked
         }
         const r=evaluate(stats);tick();
         const value=score(r);
-        if(!r.ineffectiveAttributes.length&&better({stats,score:value},best))record({stats:{...stats},score:value});
+        if(!r.ineffectiveAttributes.length&&(!best||value>=best.score-EPS))record({stats:{...stats},score:value});
         return;
       }
       const a=active[i];
@@ -137,9 +176,27 @@ export function optimizeAttributes(request: OptimizerRequest, progress: (checked
   }
   if(!best)throw Error("No legal allocation found.");
   const final=evaluate(best.stats), optimal=optimizerMetrics(weapon,final), gain=score(final);
-  if(final.ineffectiveAttributes.length||!validOptimizerAllocation(best.stats,investment)||locked.some(a=>best?.stats[a]!==currentStats[a])||Math.abs(gain-best.score)>1e-7)throw Error("Optimizer verification failed; no allocation was applied.");
-  if(!baseline.ineffectiveAttributes.length&&gain < -EPS)throw Error("Optimizer found a worse allocation.");
+  const legal=(stats:Attributes)=>validOptimizerAllocation(stats,investment)&&allAttributes.every(a=>stats[a]>=min[a]&&stats[a]<=upper[a]);
+  if(final.ineffectiveAttributes.length||!legal(best.stats)||Math.abs(gain-best.score)>1e-7)throw Error("Optimizer verification failed; no allocation was applied.");
+  if(currentLegal&&gain < -EPS)throw Error("Optimizer found a worse allocation.");
+  // Verify each alternative with the actual engine, rather than relying on
+  // approximate DP sums. Never label rounded-but-unequal results as tied.
+  const alternatives:Attributes[]=[];
+  const addAlternative=(stats:Attributes)=>{
+    if(alternatives.length>=MAX_TIES-1||!legal(stats)||sameStats(stats,best!.stats)||alternatives.some(a=>sameStats(a,stats)))return;
+    const r=evaluate(stats);
+    if(!r.ineffectiveAttributes.length&&Math.abs(score(r)-gain)<=1e-7)alternatives.push({...stats});
+  };
+  for(const c of tied)addAlternative(c.stats);
+  // Sample neutral single-point changes/transfers as well, including stats
+  // intentionally omitted from nonlinear enumeration because they cannot
+  // change the objective. No promise to enumerate every equivalent solution.
+  const winner=best.stats;
+  for(const a of allAttributes)for(const delta of [-1,1]){
+    addAlternative({...winner,[a]:winner[a]+delta});
+    for(const b of allAttributes)if(b!==a)addAlternative({...winner,[a]:winner[a]+delta,[b]:winner[b]-delta});
+  }
   // A normalized objective has current index 100, optimum index 100+gain.
-  return {stats:best.stats,minimums:min,current:objective.current,optimal,priority:objective.priority,useAR:objective.useAR,useSpell:objective.useSpell,
-    objectiveGain:gain,efficiency:baseline.ineffectiveAttributes.length?undefined:100/(1+Math.max(0,gain)/100),paidPoints:sum(best.stats)-sum(floors),budget,method:additive?"dynamic programming":"exhaustive search",checked};
+  return {stats:best.stats,alternatives,minimums:min,current:objective.current,optimal,priority:objective.priority,useAR:objective.useAR,useSpell:objective.useSpell,
+    objectiveGain:gain,efficiency:!currentLegal?undefined:100/(1+Math.max(0,gain)/100),paidPoints:sum(best.stats)-sum(floors),budget,method:additive?"dynamic programming":"exhaustive search",checked};
 }

@@ -107,7 +107,7 @@ function profileTableRender(_id: string, _phase: string, actualDuration: number)
 
 function WeaponTable({
   allFilteredRows, pinnedRows, pinnedKeys, onPin, filters, onFilters, secondarySort, onSecondarySort,
-  optimizerContext, onApplyOptimized, onOptimizerInvestment,
+  optimizerContext, onApplyOptimized, onOptimizerInvestment, onUndoOptimization, canUndoOptimization,
   regulationVersionName,
   budgetMode = false,
   showScalingEfficiency,
@@ -222,7 +222,7 @@ function WeaponTable({
           onChange={changeColumnVisibility}
           onReset={resetColumns}
         />
-        <InsightsTools optimizerContext={optimizerContext} onApplyOptimized={onApplyOptimized} onOptimizerInvestment={onOptimizerInvestment} rows={displayedRows} allFilteredRows={allFilteredRows} pinnedRows={pinnedRows} pinnedKeys={pinnedKeys} onPin={onPin} filters={filters} onFilters={onFilters}/>
+        <InsightsTools optimizerContext={optimizerContext} onApplyOptimized={onApplyOptimized} onOptimizerInvestment={onOptimizerInvestment} onUndoOptimization={onUndoOptimization} canUndoOptimization={canUndoOptimization} rows={displayedRows} allFilteredRows={allFilteredRows} pinnedRows={pinnedRows} pinnedKeys={pinnedKeys} onPin={onPin} filters={filters} onFilters={onFilters}/>
         {virtualActive && <Typography variant="caption" color="text.secondary">Virtual table · {rowCount.toLocaleString()} rows</Typography>}
         {Object.values(filters).some(v=>v!==undefined)&&<Button title={help("Remove all numeric limits while retaining other filters.")} size="small" onClick={()=>onFilters({})}>Clear numeric filters</Button>}
         {showScalingEfficiency && <Typography variant="caption" component="div" sx={{ ml: { xs: 0, sm: "auto" } }}>

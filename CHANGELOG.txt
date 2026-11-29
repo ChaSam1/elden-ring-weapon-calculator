@@ -50,6 +50,9 @@ by the Reforged mod itself.
   acknowledgments and links to CHANGELOG.txt and DEVELOPMENT.md. Preserved
   the inherited MIT license (COPYING) and original author metadata.
 
+- Updated the top-right GitHub icon to target the maintained source branch:
+  https://github.com/ChaSam1/elden-ring-weapon-calculator/tree/reforged-v2.3.10.1
+
 Weapon wiki links
 -----------------
 - Replaced the inherited, incomplete Reforged URL overrides with a dedicated
@@ -84,7 +87,7 @@ Weapon wiki links
 
 Attribute limits
 ----------------
-- Updated minimum offensive attributes to Reforged's class minimums:
+- Updated the unrestricted offensive attribute minimums to:
   STR 8, DEX 10, INT 7, FAI 6, ARC 6.
 - Kept the maximum supported attribute value at 99.
 
@@ -188,114 +191,48 @@ Spell scaling efficiency
 These caps are calculator-derived estimates for the selected weapon and
 current scenario, not universal or official Reforged attribute breakpoints.
 
-Optional offensive attribute budget and Grafted Runes
----------------------------------------------------
-- Added a persistent optional offensive-attribute point budget, measured
-  above the five calculator minimums (STR 8, DEX 10, INT 7, FAI 6, ARC 6).
-- Track spent and remaining points, constrain further investment, and warn
-  if an existing allocation exceeds a newly lowered budget. A reset button
-  returns offensive attributes to their minimums without changing runes.
-- Added independently enabled per-attribute Grafted Rune bonuses (+0 to +4).
-  Free bonuses do not consume the budget; effective stats are capped at 99.
-- Grafted Rune bonuses are prediction-only; entered attributes determine
-  actual AR, spell scaling, status, requirements and passive bonuses.
-- In budget mode, compare the best affordable one-to-five-point unrounded
-  marginal average across contributing attributes. Weapon colours rank by
-  total AR; spell colours rank by the selected spell scaling type.
-- Green is above 75% of the strongest affordable rate, yellow above 40%,
-  orange a positive rate at or below 40%, and grey indicates no positive
-  short-window gain or no remaining points. Exhaustion is not a hard cap.
-- Show affordable single-attribute potential and original unrestricted
-  cap estimates separately. Each forecast uses the same shared remaining
-  pool; forecasts cannot be added together. No global optimum is promised.
-- Preserve the original unrestricted colour rules when budget mode is off.
-  Existing all-stats-99 metrics, graphs and next-point columns remain
-  theoretical reference values; next-point tooltips flag exhausted budgets.
-- Save and validate the new settings, including shared settings links, and
-  apply them consistently in synchronous and background calculation paths.
-- Added synthetic regression coverage for budget limits, rune validation,
-  effective attribute caps, relative marginal gains, hybrid spell scaling
-  and worker-result hydration. Core TypeScript and synthetic regressions
-  passed on reconstructed source; local full build and in-game tests remain
-  to be confirmed.
+Attribute investment budget and starting classes
+-----------------------------------------------
+- Added an optional paid offensive attribute point budget, independent of
+  Vigor, Mind and Endurance. The unrestricted mode remains available.
+- Added a starting-class selector with all 16 maintainer-supplied Reforged
+  origins and an Unrestricted option (default). All named classes start at
+  RL 10; Wretch retains 10 in each of its eight attributes (80 total).
+- Display starting Rune Level, Vigor, Mind and Endurance for reference.
+  The offensive point budget is not a character Rune Level calculator.
+- Use the selected class's offensive starting values as the baseline for
+  spending, resetting and legal transfers. Optional +0 to +4 Grafted Rune
+  bonuses raise protected floors and do not consume paid points.
+- Enter in-game attribute totals including active runes. Do not add the
+  bonuses again to actual or predicted AR, spell scaling or requirements.
+  For example, base INT 7 and a +4 rune protect INT 11 from redistribution;
+  INT 15 can donate only its four paid points down to 11.
+- Show points spent and remaining, warn about below-floor or over-budget
+  allocations and provide an explicit reset to protected minimums. Changing
+  the class or rune settings does not silently rewrite entered totals.
+- Save class, budget, runes and scaling priority locally and through supported
+  shared settings. Retain core calculation and worker equivalence.
 
 Joint attribute investment and hybrid-catalyst priorities
-----------------------------------------------------------
-- Replace independent budget rankings with a shared whole-weapon search
-  across offensive attributes, evaluating actual unrounded core AR and
-  spell scaling at each candidate allocation.
-- Check both spending remaining points and transferring invested points,
-  including when the budget is exhausted. Respect minimums, effective 99,
-  explicit Grafted Rune bonuses and weapon requirements. Suppress guidance
-  for over-budget allocations until the user corrects the budget.
-- Add Equal (default), AR and Spell scaling priorities in budget mode.
-  Equal compares percentage gains with equal weight for AR and the mean
-  of supported sorcery/incantation scaling gains. Single-purpose weapons
-  use their applicable objective; unavailable priorities are disabled
-  according to the currently filtered weapon results.
-- Rank combined plans by positive objective gain per added/transferred
-  point, limiting attribute/component scores by conditional contribution
-  so weak scaling cannot inherit the full benefit of a stronger stat.
-- Show actual suggested point transfers, AR and spell scaling differences,
-  and budget use in tooltips. Grey means no improving plan found within
-  the search, not necessarily a hard cap. Add guidance to total AR cells.
-- Keep unrestricted cap analysis available outside budget mode and as
-  reference in tooltips. Save/share priority with attribute investment
-  settings; do not modify invested stats automatically.
-- Use a lazy cached, bounded five-move search with a five-path frontier.
-  This is local investment guidance, not a guaranteed global optimum.
-- Add regression tests for priority selection, combined requirements,
-  exhausted-budget transfers, rune caps and core/worker hydration.
-  Synthetic tests and calculator TypeScript checks passed in the source
-  reconstruction; full local build and real browser performance remain
-  separate checks.
-
-Grafted Rune prediction-only correction
----------------------------------------
-- Apply optional +0 to +4 rune bonuses exclusively to AR and spell scaling
-  efficiency forecasts, including joint budget guidance and cap references.
-- Keep displayed weapon values, requirements, filters, sorting, ordinary
-  next-point AR columns and Weapon Tools based on the entered attributes.
-- Label hypothetical stats and forecast tooltips explicitly; retain the
-  shared point budget, effective 99 cap and existing scaling priorities.
-- Add regression checks for unchanged core values and matching worker
-  hydration, hypothetical baselines, and prediction-only rune effects.
-
-Grafted Rune protected minimums (supersedes the earlier forecast model)
-------------------------------------------------------------------------
-- Enter in-game attribute totals, including any active Grafted Rune bonuses.
-  Do not add the selected bonus a second time to displayed or predicted AR,
-  spell scaling, or requirements.
-- Protect each calculator minimum plus its selected rune bonus from point
-  transfers. For example, base INT 7 with a +4 rune cannot donate below 11;
-  INT 15 can still donate its four paid points down to 11.
-- Count only paid points above the protected minimums against the offensive
-  budget; rune levels are free. Retain the selected budget and entered totals
-  when toggling runes. The reset button uses protected minimums.
-- Warn about totals below the selected rune minimum and pause joint guidance
-  until corrected. Keep unrestricted natural cap estimates at entered totals.
-- Preserve joint priorities, actual weapon values, ordinary analyses, and
-  background hydration. Add regression tests for the protected floors and
-  the absence of double-counting, including zero-budget transfers.
-
-Starting class minimums
------------------------
-- Add a persistent Starting class selector with all 16 Reforged origins from
-  the maintainer-supplied class table and an unrestricted option (default).
-- Use the selected class's five offensive starting stats for input bounds,
-  paid-point accounting, reset, and legal joint attribute transfers.
-- Combine class floors with selected Grafted Rune levels already included
-  in entered totals; never add these rune levels to displayed AR again.
-- Keep entered totals and the selected budget unchanged when switching
-  classes or runes. Warn about below-floor stats and pause joint guidance
-  until corrected; reset explicitly to the protected floors if desired.
-- Display starting Rune Level and Vigor, Mind and Endurance for reference;
-  the budget remains paid offensive points, not character level.
-- Preserve natural unrestricted cap references, actual weapon statistics,
-  existing scaling priorities, shared settings and worker hydration.
-- Add regression coverage for all 16 classes and class/rune donor floors.
-- Correct Wretch starting Rune Level to 10; retain all eight starting stats
-  at 10 and validate its 80-point starting total separately.
+--------------------------------------------------------
+- Compare whole-weapon AR and supported spell scaling across combined
+  attribute distributions, not solely isolated attribute gains.
+- Consider both spending available points and transferring paid points, even
+  when the budget is exhausted. Respect class/rune floors, requirements and
+  the 99 cap. Suppress invalid budget guidance until inputs are corrected.
+- Add Equal (default), AR and Spell scaling priorities. Equal averages
+  percentage gains in AR and spell scaling using a fixed current reference;
+  dual-channel catalysts use the mean of sorcery and incantation gains.
+  Single-purpose weapons use the available objective. Disable unavailable
+  priorities according to the filtered results (or selected optimizer weapon).
+- Rank improving plans by objective gain per move and conditional attribute
+  contribution; show recommended transfers and predicted metric changes in
+  tooltips. Add budget colours to total AR. Grey means no improving plan
+  found within the bounded search, not necessarily a natural hard cap.
+- Keep unrestricted soft/hard cap references available. The fast, cached
+  table search is limited to five moves with a five-path frontier; it is
+  guidance, not a proof of global optimality. The dedicated optimizer below
+  searches the full legal budget separately.
 
 ========================================================================
 4. WEAPON TOOLS AND ANALYSIS
@@ -363,31 +300,45 @@ CSV export
 
 Full-budget attribute distribution optimizer
 --------------------------------------------
-- Added a dedicated Optimize attributes tab in Weapon Tools, using the
-  selected weapon, affinity, upgrade, hand setting, class and paid budget.
-- Respect class/rune-protected minimums, the level-99 limit, weapon
-  requirements and optional exact-value locks on individual attributes.
-- Entered attributes already include rune bonuses; no bonus is added twice.
+- Added Optimize attributes to Weapon Tools for the selected weapon, affinity,
+  upgrade, hand setting, class, rune-protected floors and paid point budget.
 - Search all legal allocations within the budget (unused points are allowed).
-  Additive objective channels use exact dynamic programming; nonlinear
-  influence clamps use exhaustive engine evaluation, excluding equivalent
-  noncontributing stat variations. Long searches may be cancelled.
-- Use a separate cancellable Web Worker; no synchronous long-search fallback.
-- Keep the main scaling priority synchronized with the optimizer. Equal
-  priority averages percentage improvements in AR and casting scaling,
-  with the mean of sorcery and incantation gains for dual-channel catalysts.
-  AR and spell priority maximize only their chosen channel; unavailable
-  priorities are disabled for the selected weapon.
-- Report current and optimal unrounded AR/casting values, percentage changes,
-  recommended stat transfers, protected and requirement-adjusted floors,
-  paid points used and budget-relative objective efficiency. Equal priority
-  uses the current allocation as a fixed reference for each individual run.
-- Apply optimized attributes only on explicit request, atomically and with
-  budget/floor validation. Invalidate prior results on scenario or lock changes.
-- Preserve existing quick scaling colours and theoretical all-stats-99 metrics.
-- Add synthetic brute-force equivalence tests for all priorities, dual casting,
-  nonlinear influences, rune floors, class floors, locks and requirements,
-  plus a worker message-contract test. Browser integration remains separate.
+  Additive objective channels use dynamic programming; nonlinear influence
+  clamps use exhaustive engine evaluation, omitting equivalent noncontributing
+  stat variations. A dedicated cancellable worker keeps long searches off the
+  main thread. No synchronous long-search fallback is used.
+- Synchronize the optimizer with the main scaling priority. Equal priority
+  averages relative percentage improvements, not raw AR and casting values;
+  dual casting averages sorcery and incantation percentage gains. AR-only
+  and spell-only priorities maximize only their selected metric.
+- Report protected and requirement-adjusted legal floors, current and optimal
+  stats, recommended transfers, unrounded AR/casting values, percentage gains,
+  paid points used, search transitions and budget-relative objective efficiency.
+  Equal priority uses the current allocation as a fixed reference per run.
+- Preserve optional exact-value attribute locks. Add custom minimum locks
+  allowing a stat to rise but never fall below a chosen level, in addition
+  to class/rune floors and weapon requirements. Reject infeasible locks or
+  budgets; do not treat a baseline violating a new minimum as a legal optimum.
+- Display before-and-after effective poise damage, critical rating, stamina
+  cost and applicable status buildup, alongside AR and casting values. These
+  use existing weapon-engine conventions and are comparison metrics only,
+  not extra objectives. Lower stamina cost is better. A change from zero
+  buildup is shown as an absolute difference instead of a misleading percent.
+- Offer up to four distinct verified alternative allocations with the same
+  chosen objective (within numerical tolerance), where found. Other weapon
+  properties can differ. The displayed alternatives are a bounded sample,
+  not an exhaustive enumeration of every tied solution.
+- Apply the selected allocation only on explicit request, atomically and
+  with budget/floor validation. Invalidate stale results on changes to the
+  scenario, priority, exact locks or minimum locks.
+- Add one-step Undo last attribute optimization in Weapon Tools and above
+  the table. The previous allocation is retained for the current session,
+  not saved/shared; manual stat edits, reset or investment-setting changes
+  clear the undo history. Do not restore an invalid allocation.
+- Keep ordinary scaling colours and all-stats-99 metrics independent of the
+  full optimizer. The optimum is within the calculator model, not actual DPS.
+  Grafted Rune effects on passive bonuses retain the current calculator
+  conventions pending independent in-game verification.
 
 ========================================================================
 5. COLUMN CUSTOMIZATION AND TABLE LAYOUT
@@ -494,6 +445,13 @@ Background workers
 - Hydrate worker results with the required main-thread analysis helpers.
 - Retain synchronous calculation as the fallback and default mode.
 
+- Run full attribute optimization in a separate cancellable worker, independent
+  of the optional table calculation worker. Preserve lazy loading of Weapon
+  Tools. Retain a bounded number of tied search paths to limit memory use;
+  nonlinear searches may still be expensive and can be cancelled.
+- Compute before/after weapon properties only for the selected optimizer
+  result rather than optimizing every row in the table.
+
 ========================================================================
 7. DATABASE STORAGE AND DISTRIBUTION
 ========================================================================
@@ -532,6 +490,12 @@ regulation database must be deployed together.
 - Preserve existing valid Reforged preferences.
 - Retain graceful fallbacks for worker loading or computation failures.
 
+- Validate and share the selected starting class, paid budget, rune bonuses
+  and scaling priority through the existing attribute investment settings.
+- Keep optimizer-specific locks and undo history session-local; exclude undo
+  history from persistent settings and shared URLs. Stale jobs are cancelled
+  when the scenario or constraints change.
+
 ========================================================================
 9. INTERNAL REFACTORING AND MAINTAINABILITY
 ========================================================================
@@ -561,6 +525,14 @@ regulation database must be deployed together.
 - Preserve the yarn buildData:reforged update workflow for future versions.
 - Separate local extraction inputs and installer backups from the active
   publish repository; retain Git history and recovery copies.
+
+- Add regression coverage for joint investment, class/rune donor floors,
+  paid budget accounting, percentage priorities, dual casting, exhausted
+  budget transfers, and ordinary/worker result consistency.
+- Test the full optimizer against an independent brute-force oracle for
+  additive and nonlinear scaling, all priorities, exact/minimum locks,
+  requirements, stat caps and invalid budgets. Add tests for verified tied
+  alternatives, effective-stat comparisons, undo guards and worker messages.
 
 ========================================================================
 10. VALIDATION AND CURRENT LIMITATIONS
@@ -617,6 +589,27 @@ Weapon wiki validation (subsequent to the build recorded above):
   external wiki page. The offline audit does not make HTTP requests.
   No newer complete local release-audit output has been recorded here.
 
+Subsequent optimizer validation (November 28, 2026):
+  The maintainer's local regression output passed the attribute budget,
+  protected rune floors, all 16 starting classes, joint priorities,
+  full-budget optimizer/brute-force and worker message-contract tests.
+  TypeScript passed. A JSX apostrophe lint error was corrected; the
+  maintainer subsequently confirmed the optimizer works in the browser.
+  A local Fire Knight's Fated Longsword +25 result showed:
+    Hero; +4 runes to all five offensive stats; 98 paid points; two-handed;
+    AR priority; no locks; STR 38 / DEX 30 / INT 11 / FAI 44 / ARC 47.
+    Optimal unrounded AR: 546.39; budget efficiency: 100%; 19,033 search
+    transitions in the original optimizer (before tied-path retention).
+  This is a browser result within the calculator model, not a new in-game
+  verification or a claim that every weapon has been exhaustively tested.
+
+Final optimizer enhancements:
+  The reconstructed-source regression suite passed the added minimum-lock
+  brute-force comparisons, tied alternatives, comparison metrics and undo
+  guards, as well as the prior regression suite. Pure calculator/worker
+  TypeScript checks passed. The final full local build, release audit and
+  browser checks for these new controls are required before publishing.
+
 Representative in-game AR reference checked during development:
   Fire Knight's Fated Longsword +25, one-handed, no conditional buffs
   STR 23 / DEX 40 / INT 11 / FAI 46 / ARC 50
@@ -624,8 +617,8 @@ Representative in-game AR reference checked during development:
   Individual displayed components are truncated, so their displayed sum
   can differ slightly from the displayed total AR.
 
-The recorded checks do not prove every weapon's in-game behavior or actual
-Web Worker integration in a browser. Final production-browser testing,
+The recorded checks do not prove every weapon's in-game behavior or every
+Web Worker integration path in a browser. Final production-browser testing,
 including the optional background worker, remains a separate release check.
 Visual confirmation of the horizontal split-damage layout and help tooltip
 behavior is also separate from the automated calculation tests.
@@ -634,7 +627,8 @@ Potential overlapping status-buildup correction data has not been changed
 without an independently verified in-game discrepancy.
 
 The recorded audit predates final confirmation of historical database
-archiving and public deployment. These notes describe the implemented
+archiving and public deployment. The final optimizer enhancements have not
+yet been verified on the maintainer's PC. These notes describe the implemented
 local fork, not a claim that every change is already live on GitHub Pages.
 
 ========================================================================

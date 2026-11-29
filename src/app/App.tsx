@@ -7,6 +7,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
   CssBaseline,
   Divider,
@@ -129,6 +130,8 @@ export default function App() {
     setWeaponTypes,
     setAttribute,
     applyOptimizedAttributes,
+    undoOptimization,
+    canUndoOptimization,
     setAttributeInvestment,
     resetOffensiveAttributes,
     setIncludeDLC,
@@ -270,6 +273,8 @@ export default function App() {
       <WeaponTable
         optimizerContext={optimizerContext}
         onApplyOptimized={applyOptimizedAttributes}
+        onUndoOptimization={undoOptimization}
+        canUndoOptimization={canUndoOptimization}
         onOptimizerInvestment={setAttributeInvestment}
         budgetMode={attributeInvestment.budget !== null}
         showScalingEfficiency={showScalingEfficiency}
@@ -463,6 +468,7 @@ export default function App() {
             onIncludeArcaneBonusChanged={setIncludeArcaneBonus}
           />
 
+          {canUndoOptimization&&<Box><Button variant="outlined" size="small" onClick={undoOptimization}>Undo last attribute optimization</Button></Box>}
           {mainContent}
 
           <Footer />
