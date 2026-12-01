@@ -868,3 +868,58 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   assert(dialog.includes('<MultiWeaponBuild recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}}'));
   console.log('PASS: recommendation exclusion defaults off and clears to off (shared component source guard).');
 }
+
+// Goal-aware recommendations: goals affect screening and affinity selection,
+// while dedicated catalysts and the general ranking retain previous semantics.
+{
+  const rec=load('src/calculator/buildRecommendations.ts');
+  const opt=load('src/calculator/attributeOptimizer.ts');
+  const {WeaponType}=load('src/calculator/weaponTypes.ts');
+  const approx=(a,b)=>assert(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+  approx(rec.recommendationScore('general','melee',80,90,20,10,30),83);
+  approx(rec.recommendationScore('general','melee',80,90,20,10,30,100),87);
+  for(const focus of rec.recommendationFocuses){
+    approx(rec.recommendationScore(focus,'staff',80,90,20,10,30,100),87);
+    approx(rec.recommendationScore(focus,'dual',80,90,20,10,30,100),87);
+  }
+  assert(rec.recommendationScore('stance','melee',80,30,50,100,20)>rec.recommendationScore('stance','melee',99,100,100,20,100));
+  for(const weights of Object.values(rec.recommendationFocusWeights))approx(weights.reduce((a,b)=>a+b,0),1);
+  const investment=inv.normalizeInvestment({startingClass:'hero',budget:8,priority:'ar'});
+  const floors=inv.investmentMinimums(investment),stats={...floors,dex:floors.dex+8};
+  const scenario={...classScenario,attributes:stats,investedAttributes:stats,regularUpgradeLevel:0,specialUpgradeLevel:0,twoHanding:false};
+  const make=(name,base,poise,crit,overrides={})=>({...onlyDex,name,weaponName:name,weaponType:WeaponType.COLOSSAL_SWORD,affinityId:1,variant:undefined,physicalAttackTypes:['strike'],requirements:{},sorceryTool:false,incantationTool:false,attack:[{[phys]:base}],poise,crit,...overrides});
+  const heavy=make('Heavy Test',100,8.4,0,{weaponName:'Test'});
+  const blessed=make('Blessed Test',104,8,0,{weaponName:'Test',affinityId:21});
+  const decoys=Array.from({length:8},(_,i)=>make('Decoy '+i,110+i,1,0,{weaponType:i===0?WeaponType.TORCH:WeaponType.COLOSSAL_SWORD}));
+  const critical=make('Critical Test',98,1,100,{weaponType:WeaponType.DAGGER});
+  const staff={...onlySpell,name:'Staff',weaponName:'Staff',weaponType:WeaponType.GLINTSTONE_STAFF,affinityId:-1,requirements:{},sorceryTool:true,incantationTool:false};
+  const filters={groups:['melee','staff'],physical:[],categories:[],affinities:[]};
+  const request={catalog:[heavy,blessed,...decoys,critical,staff],scenario,investment,filters,excludedIds:[],selectedFamilies:[]};
+  const run=(focus,changes={})=>rec.recommendBuild({...request,filters:{...filters,focus,...changes}});
+  const ordinary=run('general'),unrestricted=rec.recommendBuild(request);
+  assert.deepEqual(ordinary,unrestricted);
+  for(const focus of ['poise','stance']){
+    const result=run(focus),melee=result.items.filter(w=>w.group==='melee');
+    assert.equal(melee[0].id,rec.recommendationKey(heavy));
+    assert.equal(melee[0].alternative.name,blessed.name);
+    assert(melee[0].poise>melee[0].alternative.poise);
+    assert(melee[0].metrics.ar<melee[0].alternative.ar);
+    assert.equal(melee.length,2);assert.equal(new Set(melee.map(w=>w.family)).size,2);
+    approx(melee[0].poise,opt.optimizerTradeoffs(heavy,scenario,stats).poise);
+    assert.deepEqual(result.items.filter(w=>w.group==='staff'),ordinary.items.filter(w=>w.group==='staff'));
+    assert(result.compared<=18); // 12 combat variants plus six dedicated variants
+  }
+  assert(run('damage').items.filter(w=>w.group==='melee').every(w=>w.family.startsWith('Decoy')));
+  assert.equal(run('critical').items.find(w=>w.group==='melee').family,critical.weaponName);
+  const filtered=run('poise',{affinities:[21],categories:[WeaponType.COLOSSAL_SWORD],physical:['strike']});
+  assert.equal(filtered.items.find(w=>w.group==='melee').id,rec.recommendationKey(blessed));
+  assert.equal(filtered.items.filter(w=>w.group==='melee').length,1);
+  assert.equal(filtered.items.find(w=>w.group==='melee').alternative,undefined);
+  assert(filtered.items.some(w=>w.group==='staff')); // dedicated tools ignore combat affinity/physical/category filters
+  const hybrid={...heavy,weaponType:WeaponType.STRAIGHT_SWORD,sorceryTool:true};
+  assert(rec.matchesRecommendationFilters(hybrid,{...filters,groups:['weaponCatalyst'],affinities:[1]}));
+  assert(!rec.matchesRecommendationFilters(hybrid,{...filters,groups:['weaponCatalyst'],affinities:[21]}));
+  const messages=[];global.self={postMessage:m=>messages.push(structuredClone(m)),onmessage:null};
+  try{load('src/app/weaponTable/buildRecommendations.worker.ts');self.onmessage({data:{...request,filters:{...filters,focus:'stance'}}});assert.equal(messages.at(-1).kind,'result');assert.equal(messages.at(-1).result.items[0].id,rec.recommendationKey(heavy));}finally{delete global.self;}
+  console.log('PASS: goal-aware screening, affinity tradeoffs, cross-category normalization, critical ranking, dedicated catalyst independence and worker contract.');
+}

@@ -18,12 +18,20 @@ export function recommendationGroup(w: Pick<Weapon,"weaponType"|"sorceryTool"|"i
   if(!recommendationMeleeTypes.includes(w.weaponType))return undefined;
   return w.sorceryTool||w.incantationTool?"weaponCatalyst":"melee";
 }
-export interface RecommendationFilters { groups: RecommendationGroup[]; physical: PhysicalAttackType[]; categories: WeaponType[]; }
+export const recommendationFocuses = ["general", "damage", "poise", "stance", "critical"] as const;
+export type RecommendationFocus = typeof recommendationFocuses[number];
+// Specialized goals use absolute equipment-stat comparisons across eligible combat weapons.
+// General retains the historical category-relative scoring formula.
+export const recommendationFocusWeights: Record<Exclude<RecommendationFocus,"general">, readonly [number,number,number,number]> = {
+  damage:[.25,.75,0,0], poise:[.25,.35,.40,0], stance:[.20,.10,.70,0], critical:[.25,.25,0,.50],
+};
+export interface RecommendationFilters { groups: RecommendationGroup[]; physical: PhysicalAttackType[]; categories: WeaponType[]; affinities?: number[]; focus?: RecommendationFocus; }
+const combatGroup=(g:RecommendationGroup)=>g==="melee"||g==="weaponCatalyst";
 export function matchesRecommendationFilters(w: Weapon, filters: RecommendationFilters): boolean {
   const group=recommendationGroup(w);
   if(!group||!filters.groups.includes(group))return false;
-  if(group!=="melee"&&group!=="weaponCatalyst")return true;
-  return (!filters.categories.length||filters.categories.includes(w.weaponType)) && (!filters.physical.length||filters.physical.some(t=>w.physicalAttackTypes?.includes(t)));
+  if(!combatGroup(group))return true;
+  return (!filters.categories.length||filters.categories.includes(w.weaponType)) && (!filters.physical.length||filters.physical.some(t=>w.physicalAttackTypes?.includes(t))) && (!filters.affinities?.length||filters.affinities.includes(w.affinityId));
 }
 export const recommendationKey=(w:Pick<Weapon,"weaponName"|"affinityId"|"variant">)=>JSON.stringify([w.weaponName,w.affinityId,w.variant??""]);
 // Main table exclusion is opt-in; browsing filters never enable it automatically.
@@ -32,7 +40,8 @@ export function recommendationExcludedIds(weapons: readonly Pick<Weapon,"weaponN
   return excludeCurrent ? [...new Set(weapons.map(recommendationKey))].sort() : [];
 }
 export interface RecommendationRequest extends OptimizerContext { catalog: readonly Weapon[]; excludedIds: readonly string[]; selectedFamilies: readonly string[]; filters: RecommendationFilters; }
-export interface Recommendation { id:string; name:string; family:string; type:WeaponType; group:RecommendationGroup; physical?:PhysicalAttackType[]; upgrade:number; metrics:OptimizerMetrics; utilization:number; efficiency?:number; score:number; }
+export interface RecommendationAlternative { name:string; affinityId:number; ar:number; poise:number; critical:number; }
+export interface Recommendation { id:string; name:string; family:string; type:WeaponType; group:RecommendationGroup; affinityId:number; physical?:PhysicalAttackType[]; upgrade:number; metrics:OptimizerMetrics; poise:number; critical:number; utilization:number; efficiency?:number; score:number; alternative?:RecommendationAlternative; }
 export interface RecommendationResult { items:Recommendation[]; screened:number; compared:number; nonlinearSkipped:number; }
 export type RecommendationResponse={kind:"progress";message:string}|{kind:"result";result:RecommendationResult}|{kind:"error";message:string};
 const cap=(x:number)=>Math.max(0,Math.min(1,x));
@@ -40,11 +49,20 @@ const maxStats={str:99,dex:99,int:99,fai:99,arc:99};
 const mean=(xs:number[])=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:0;
 const EPS=1e-8;
 type Candidate=Recommendation & { weapon:Weapon; priority:InvestmentPriority; channels:(keyof OptimizerMetrics)[]; performance:number; additive:boolean };
-// First screen on scaling contribution utilization and output relative to peers
-// of the same category. Then budget-optimize at most six unique families per group.
+// Apply the selected goal before eliminating candidates. Compare up to six families
+// per group, with up to two variants per family for specialized combat goals.
 // Nonlinear candidates use the screening score, not an invented exact efficiency.
+export function recommendationScore(focus:RecommendationFocus, group:RecommendationGroup, utilization:number, categoryOutput:number, ar:number, poise:number, critical:number, efficiency?:number):number {
+  if(focus==="general"||!combatGroup(group))return efficiency===undefined ? .7*utilization+.3*categoryOutput : .5*utilization+.3*categoryOutput+.2*efficiency;
+  const [compatWeight,arWeight,poiseWeight,critWeight]=recommendationFocusWeights[focus];
+  // Preserve the 5:2 ratio of scaling utilization to budget efficiency within
+  // compatibility; before budget evaluation, use utilization as its estimate.
+  const compatibility=efficiency===undefined?utilization:(5*utilization+2*efficiency)/7;
+  return compatWeight*compatibility+arWeight*ar+poiseWeight*poise+critWeight*critical;
+}
 export function recommendBuild(request:RecommendationRequest,report:(message:string)=>void=()=>undefined):RecommendationResult {
   const {catalog,scenario,investment,filters}=request;
+  const focus=filters.focus??"general";
   if(!validOptimizerAllocation(scenario.attributes,investment))throw Error("The optimized attributes no longer satisfy the budget.");
   const excluded=new Set(request.excludedIds), families=new Set(request.selectedFamilies);
   const candidates:Candidate[]=[];
@@ -70,27 +88,61 @@ export function recommendBuild(request:RecommendationRequest,report:(message:str
     const relevant=allDamageTypes.filter(t=>(objective.useAR&&(current.baseAttackPower[t]??0)>0)||(objective.useSpell&&((t===AttackPowerType.MAGIC&&w.sorceryTool)||(t===AttackPowerType.HOLY&&w.incantationTool))));
     const additive=relevant.every(t=>!Object.keys(w.attackElementInfluence?.[t]??{}).length);
     const visibleMetrics:OptimizerMetrics={ar:useAR?m.ar:0,...(m.sorcery!==undefined?{sorcery:m.sorcery}:{}),...(m.incantation!==undefined?{incantation:m.incantation}:{})};
-    candidates.push({id:recommendationKey(w),name:w.name,family:w.weaponName,type:w.weaponType,group,physical:w.physicalAttackTypes,upgrade:options.upgradeLevel,metrics:visibleMetrics,utilization,score:0,performance:0,weapon:w,priority,channels,additive});
+    // Match optimizerTradeoffs: invested Strength/Dexterity multipliers are already
+    // present in the engine result; do not apply them again or use effective two-hand STR.
+    const poise=w.poise*10*(current.attributeBonusMultipliers?.poise??1);
+    const critical=(100+w.crit)*(current.attributeBonusMultipliers?.critical??1);
+    candidates.push({id:recommendationKey(w),name:w.name,family:w.weaponName,type:w.weaponType,group,affinityId:w.affinityId,physical:w.physicalAttackTypes,upgrade:options.upgradeLevel,metrics:visibleMetrics,poise,critical,utilization,score:0,performance:0,weapon:w,priority,channels,additive});
     screened++;if(screened%256===0)report(`Screened ${screened.toLocaleString()} compatible variants…`);
   }
   const peaks=new Map<string,number>();
   for(const c of candidates)for(const k of c.channels){const key=`${c.group}:${c.type}:${k}`;peaks.set(key,Math.max(peaks.get(key)??0,c.metrics[k]??0));}
-  for(const c of candidates){c.performance=100*mean(c.channels.map(k=>cap((c.metrics[k]??0)/Math.max(1,peaks.get(`${c.group}:${c.type}:${k}`)??0))));c.score=.7*c.utilization+.3*c.performance;}
+  const combatPeaks={ar:0,poise:0,critical:0};
+  for(const c of candidates)if(combatGroup(c.group)){
+    combatPeaks.ar=Math.max(combatPeaks.ar,c.metrics.ar);
+    combatPeaks.poise=Math.max(combatPeaks.poise,c.poise);
+    combatPeaks.critical=Math.max(combatPeaks.critical,c.critical);
+  }
+  const ratio=(value:number,peak:number)=>peak>0?100*cap(value/peak):0;
+  const score=(c:Candidate)=>recommendationScore(focus,c.group,c.utilization,c.performance,ratio(c.metrics.ar,combatPeaks.ar),ratio(c.poise,combatPeaks.poise),ratio(c.critical,combatPeaks.critical),c.efficiency);
+  for(const c of candidates){c.performance=100*mean(c.channels.map(k=>cap((c.metrics[k]??0)/Math.max(1,peaks.get(`${c.group}:${c.type}:${k}`)??0))));c.score=score(c);}
+  const familiesByGroup=new Map<string,Candidate[]>();
+  for(const c of candidates)if(combatGroup(c.group)){
+    const key=JSON.stringify([c.group,c.family]);const variants=familiesByGroup.get(key)??[];
+    variants.push(c);familiesByGroup.set(key,variants);
+  }
+  const alternativeFor=(c:Candidate):RecommendationAlternative|undefined=>{
+    const alternatives=familiesByGroup.get(JSON.stringify([c.group,c.family]))??[];
+    const best=alternatives.filter(a=>a.affinityId!==c.affinityId&&a.upgrade===c.upgrade).sort((a,b)=>b.metrics.ar-a.metrics.ar||a.id.localeCompare(b.id))[0];
+    return best?{name:best.name,affinityId:best.affinityId,ar:best.metrics.ar,poise:best.poise,critical:best.critical}:undefined;
+  };
   const byScore=(a:Candidate,b:Candidate)=>b.score-a.score||b.performance-a.performance||a.name.localeCompare(b.name)||a.id.localeCompare(b.id);
   const items:Recommendation[]=[];
   for(const group of recommendationGroups){
-    const ranked=candidates.filter(c=>c.group===group).sort(byScore), seen=new Set<string>(), short:Candidate[]=[];
-    for(const c of ranked){if(seen.has(c.family))continue;seen.add(c.family);short.push(c);if(short.length===6)break;}
+    const ranked=candidates.filter(c=>c.group===group).sort(byScore), seen=new Map<string,number>(), short:Candidate[]=[];
+    const perFamily=focus!=="general"&&combatGroup(group)?2:1;
+    for(const c of ranked){
+      const count=seen.get(c.family)??0;
+      if(count>=perFamily||(!count&&seen.size>=6))continue;
+      seen.set(c.family,count+1);short.push(c);
+      if(short.length===6*perFamily)break;
+    }
     for(const c of short){
       if(!c.additive){nonlinearSkipped++;continue;}
       report(`Checking budget efficiency: ${c.name}…`);
       const best=optimizeAttributes({weapon:c.weapon,scenario,investment:{...investment,priority:c.priority},locked:[]});
       c.efficiency=best.efficiency;
-      if(c.efficiency!==undefined)c.score=.5*c.utilization+.3*c.performance+.2*c.efficiency;
+      c.score=score(c);
       compared++;
     }
     // Approximate and exact values are explicitly distinguished in the UI.
-    for(const c of short.sort(byScore).slice(0,2))items.push({id:c.id,name:c.name,family:c.family,type:c.type,group:c.group,physical:c.physical,upgrade:c.upgrade,metrics:c.metrics,utilization:c.utilization,efficiency:c.efficiency,score:c.score});
+    const chosen=new Set<string>();
+    for(const c of short.sort(byScore)){
+      if(chosen.has(c.family))continue;
+      chosen.add(c.family);
+      items.push({id:c.id,name:c.name,family:c.family,type:c.type,group:c.group,affinityId:c.affinityId,physical:c.physical,upgrade:c.upgrade,metrics:c.metrics,poise:c.poise,critical:c.critical,utilization:c.utilization,efficiency:c.efficiency,score:c.score,alternative:focus!=="general"?alternativeFor(c):undefined});
+      if(chosen.size===2)break;
+    }
   }
   return {items,screened,compared,nonlinearSkipped};
 }

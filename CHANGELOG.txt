@@ -28,6 +28,27 @@ DECEMBER 1, 2026 — MULTI-WEAPON OPTIMIZATION AND BUILD SYNERGY
 ========================================================================
 Regulation: Reforged v2.3.10.1 (unchanged supported mod version).
 
+December 1, 2026 — goal-aware Build Synergy Recommendations
+- Add General build synergy (default), Attack power focus, Damage + poise
+  breaking, Maximum poise focus and Critical attack build presets. General
+  retains its previous scoring; specialized goals use weighted compatibility,
+  AR, effective poise and effective critical rating across eligible combat
+  equipment at the optimized stats. Both screening and reranking use the goal.
+- Add independent affinity filtering for melee weapons and weapon catalysts;
+  dedicated catalysts keep spell-focused ranking and ignore combat filters.
+- Keep up to six distinct shortlisted families per group; specialized combat
+  modes consider up to two variants per family before returning at most two
+  distinct families per group. Nonlinear candidates use screening estimates.
+- Show effective poise and critical rating in combat recommendation cards,
+  with same-stat AR/poise/critical trade-offs against the highest-AR eligible
+  alternative affinity of the same family and upgrade where available.
+- Clear recommendation filters restores general focus, all affinities and
+  table exclusion off. Keep recommendations opt-in and selected families
+  excluded. No weapon data, AR formulas or optimizer objective changes.
+- Update tutorial, README and regression coverage. Recommendations remain
+  heuristic equipment-stat comparisons, not attack-specific stance damage,
+  actual critical-hit damage or DPS predictions. Full local validation required.
+
 December 1, 2026 — recommendation exclusion hotfix
 - Make exclusion of main table results opt-in, defaulting to off in both
   optimizers regardless of weapon, category, affinity or numeric filters.

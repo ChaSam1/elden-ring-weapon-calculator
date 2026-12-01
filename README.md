@@ -74,10 +74,21 @@ ManDude's calculator rather than the Reforged mod itself.
   table results. Search the full catalog by default regardless of main table
   filters. Table exclusion is opt-in and resets to off when recommendation
   filters are cleared.
-- Rank by scaling utilization, category-relative performance and budget
-  efficiency where evaluated. Pin suggestions for comparison. The search
-  runs on demand in a cancellable background worker and is heuristic, not
-  an exhaustive global ranking or a DPS simulation.
+- Choose General build synergy (default), Attack power focus, Damage + poise
+  breaking, Maximum poise focus or Critical attack build. Specialized goals
+  consider AR, effective poise and critical rating across eligible combat
+  equipment before shortlisting, rather than relying on AR alone.
+- Optionally focus affinities, independent of main table filters. Combat
+  goals and the affinity filter affect melee weapons and weapon catalysts;
+  dedicated casting tools retain their spell-focused rankings.
+- Rank general synergy by scaling utilization, category-relative performance
+  and budget efficiency where evaluated. Specialized goals use weighted
+  compatibility and combat metrics, and may compare two affinity variants
+  per shortlisted family. Show effective poise/critical rating and, where
+  applicable, trade-offs against the highest-AR eligible alternate affinity.
+- Pin suggestions for comparison. Searches run on demand in a cancellable
+  background worker. Rankings are heuristic and do not model attack-specific
+  motion values, actual stance breaks, critical-hit damage or combat DPS.
 
 ### Help and tutorials
 
