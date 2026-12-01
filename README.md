@@ -71,8 +71,9 @@ ManDude's calculator rather than the Reforged mod itself.
   classifications, not a breakdown of every attack animation.
 - Screen compatible equipment using optimized stats without applying them.
   Exclude selected weapon families; optionally exclude variants in the main
-  table results. With no explicit browsing filters, search the full catalog
-  by default. Effective only and DLC alone do not activate table exclusion.
+  table results. Search the full catalog by default regardless of main table
+  filters. Table exclusion is opt-in and resets to off when recommendation
+  filters are cleared.
 - Rank by scaling utilization, category-relative performance and budget
   efficiency where evaluated. Pin suggestions for comparison. The search
   runs on demand in a cancellable background worker and is heuristic, not

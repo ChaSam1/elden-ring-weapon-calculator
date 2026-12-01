@@ -26,9 +26,8 @@ export function matchesRecommendationFilters(w: Weapon, filters: RecommendationF
   return (!filters.categories.length||filters.categories.includes(w.weaponType)) && (!filters.physical.length||filters.physical.some(t=>w.physicalAttackTypes?.includes(t)));
 }
 export const recommendationKey=(w:Pick<Weapon,"weaponName"|"affinityId"|"variant">)=>JSON.stringify([w.weaponName,w.affinityId,w.variant??""]);
-// Effective-only/DLC filters alone must not exclude the whole usable catalog.
-// The caller supplies whether actual browsing filters are active, and the user
-// may override that default without changing their main table.
+// Main table exclusion is opt-in; browsing filters never enable it automatically.
+// Selected weapon families are excluded separately by recommendBuild.
 export function recommendationExcludedIds(weapons: readonly Pick<Weapon,"weaponName"|"affinityId"|"variant">[], excludeCurrent: boolean): string[] {
   return excludeCurrent ? [...new Set(weapons.map(recommendationKey))].sort() : [];
 }

@@ -854,3 +854,17 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   assert.equal(narrow.items.length,0);
   console.log('PASS: full-catalog discovery, explicit exclusion and True damage display.');
 }
+
+// Recommendation table exclusion is strictly opt-in in both optimizers.
+{
+  const read = f => fs.readFileSync(path.join(root,f),'utf8');
+  const ui = read('src/app/weaponTable/BuildRecommendations.tsx');
+  assert(ui.includes('const [excludeCurrent,setExcludeCurrent]=useState(false);'));
+  assert(ui.includes('setExcludeCurrent(false);update(initialFilters())'));
+  assert(ui.includes('enabled&&excludeCurrent?recommendationExcludedIds('));
+  for(const f of ['src/app/App.tsx','src/app/weaponTable/WeaponTable.tsx','src/app/weaponTable/WeaponInsights.tsx','src/app/weaponTable/BuildRecommendations.tsx']) assert(!read(f).includes('hasRecommendationFilters'),f);
+  const dialog=read('src/app/weaponTable/WeaponInsights.tsx');
+  assert(dialog.includes('<AttributeOptimizer recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}}'));
+  assert(dialog.includes('<MultiWeaponBuild recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}}'));
+  console.log('PASS: recommendation exclusion defaults off and clears to off (shared component source guard).');
+}

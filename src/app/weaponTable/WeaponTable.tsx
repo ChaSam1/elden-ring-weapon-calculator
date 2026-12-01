@@ -106,7 +106,7 @@ function profileTableRender(_id: string, _phase: string, actualDuration: number)
 }
 
 function WeaponTable({
-  weaponCatalog, hasRecommendationFilters, allFilteredRows, pinnedRows, pinnedKeys, onPin, filters, onFilters, secondarySort, onSecondarySort,
+  weaponCatalog, allFilteredRows, pinnedRows, pinnedKeys, onPin, filters, onFilters, secondarySort, onSecondarySort,
   optimizerContext, onApplyOptimized, onOptimizerInvestment, onUndoOptimization, canUndoOptimization,
   regulationVersionName,
   budgetMode = false,
@@ -222,7 +222,7 @@ function WeaponTable({
           onChange={changeColumnVisibility}
           onReset={resetColumns}
         />
-        <InsightsTools weaponCatalog={weaponCatalog} hasRecommendationFilters={hasRecommendationFilters} optimizerContext={optimizerContext} onApplyOptimized={onApplyOptimized} onOptimizerInvestment={onOptimizerInvestment} onUndoOptimization={onUndoOptimization} canUndoOptimization={canUndoOptimization} rows={displayedRows} allFilteredRows={allFilteredRows} pinnedRows={pinnedRows} pinnedKeys={pinnedKeys} onPin={onPin} filters={filters} onFilters={onFilters}/>
+        <InsightsTools weaponCatalog={weaponCatalog} optimizerContext={optimizerContext} onApplyOptimized={onApplyOptimized} onOptimizerInvestment={onOptimizerInvestment} onUndoOptimization={onUndoOptimization} canUndoOptimization={canUndoOptimization} rows={displayedRows} allFilteredRows={allFilteredRows} pinnedRows={pinnedRows} pinnedKeys={pinnedKeys} onPin={onPin} filters={filters} onFilters={onFilters}/>
         {virtualActive && <Typography variant="caption" color="text.secondary">Virtual table · {rowCount.toLocaleString()} rows</Typography>}
         {Object.values(filters).some(v=>v!==undefined)&&<Button title={help("Remove all numeric limits while retaining other filters.")} size="small" onClick={()=>onFilters({})}>Clear numeric filters</Button>}
         {showScalingEfficiency && <Typography variant="caption" component="div" sx={{ ml: { xs: 0, sm: "auto" } }}>

@@ -7,7 +7,7 @@ import type { OptimizerContext } from "../../calculator/attributeOptimizer.ts";
 import { physicalAttackTypes, physicalAttackTypeLabel } from "../../calculator/physicalAttackTypes.ts";
 import { recommendationGroups, recommendationMeleeTypes, recommendationExcludedIds, type RecommendationFilters, type RecommendationGroup, type RecommendationResponse, type RecommendationResult } from "../../calculator/buildRecommendations.ts";
 import { weaponTypeLabels } from "../uiUtils.ts";
-export interface RecommendationContext { catalog: readonly Weapon[]; filteredRows: readonly WeaponTableRowData[]; hasRecommendationFilters: boolean; pinnedKeys: readonly string[]; onPin:(id:string)=>void; }
+export interface RecommendationContext { catalog: readonly Weapon[]; filteredRows: readonly WeaponTableRowData[]; pinnedKeys: readonly string[]; onPin:(id:string)=>void; }
 const labels:Record<RecommendationGroup,string>={melee:"Melee weapons",weaponCatalyst:"Weapon catalysts",staff:"Glintstone staves",seal:"Sacred seals",dual:"Dual catalysts"};
 const categoryOptions=[...recommendationMeleeTypes].sort((a,b)=>(weaponTypeLabels.get(a)??"").localeCompare(weaponTypeLabels.get(b)??""));
 const initialFilters=():RecommendationFilters=>({groups:[...recommendationGroups],physical:[],categories:[]});
@@ -16,8 +16,7 @@ export function BuildRecommendations({context,optimizerContext,stats,selectedFam
   const worker=useRef<Worker>();
   const stop=()=>{worker.current?.terminate();worker.current=undefined;setRunning(false);};
   const clear=()=>{stop();setResult(undefined);setError("");setProgress("");};
-  const [excludeOverride,setExcludeOverride]=useState<boolean>();
-  const excludeCurrent=excludeOverride??context.hasRecommendationFilters;
+  const [excludeCurrent,setExcludeCurrent]=useState(false);
   const excludedIds=useMemo(()=>enabled&&excludeCurrent?recommendationExcludedIds(context.filteredRows.map(([w])=>w),true):[],[enabled,excludeCurrent,context.filteredRows]);
   const excludedKey=JSON.stringify(excludedIds);
   useEffect(()=>{worker.current?.terminate();worker.current=undefined;setResult(undefined);setRunning(false);setError("");setProgress("");return()=>{worker.current?.terminate();worker.current=undefined;};},[context.catalog,excludedKey]);
@@ -37,9 +36,9 @@ export function BuildRecommendations({context,optimizerContext,stats,selectedFam
   return <Box sx={{display:"grid",gap:1.5,borderTop:1,borderColor:"divider",pt:1.5}}>
     <FormControlLabel control={<Checkbox checked={enabled} onChange={(_,v)=>{clear();setEnabled(v);}}/>} label="Show Build Synergy Recommendations"/>
     {enabled&&<>
-      <Typography variant="body2">Find up to two compatible items per equipment group using the recommended attributes. Selected weapon families are always excluded. Search the whole catalog by default when no weapon, affinity, category or numeric browsing filter is active. Nothing is applied automatically.</Typography>
-      <FormControlLabel control={<Checkbox size="small" checked={excludeCurrent} onChange={(_,v)=>{clear();setExcludeOverride(v);}}/>} label="Exclude weapons already in main table results"/>
-      <Typography variant="caption">Automatically enabled for explicit browsing filters, not Effective only or DLC alone. Turn it off to search all compatible equipment, including off-page table results.</Typography>
+      <Typography variant="body2">Find up to two compatible items per equipment group using the recommended attributes. Selected weapon families are always excluded. Search the whole catalog by default, regardless of main table filters. Nothing is applied automatically.</Typography>
+      <FormControlLabel control={<Checkbox size="small" checked={excludeCurrent} onChange={(_,v)=>{clear();setExcludeCurrent(v);}}/>} label="Exclude weapons already in main table results"/>
+      <Typography variant="caption">Off by default. Enable only if you want suggestions outside the current table results, including off-page rows. Clearing recommendation filters turns this option off again.</Typography>
       <Box><Typography variant="subtitle2">Equipment groups</Typography><Box sx={{display:"flex",flexWrap:"wrap"}}>{recommendationGroups.map(g=><FormControlLabel key={g} control={<Checkbox size="small" checked={filters.groups.includes(g)} onChange={(_,v)=>update({...filters,groups:v?[...filters.groups,g]:filters.groups.filter(x=>x!==g)})}/>} label={labels[g]}/>)}</Box></Box>
       {(filters.groups.includes("melee")||filters.groups.includes("weaponCatalyst"))&&<>
         <Box><Typography variant="subtitle2">Physical attack types (any selected)</Typography><Box sx={{display:"flex",flexWrap:"wrap"}}>{physicalAttackTypes.map(t=><FormControlLabel key={t} control={<Checkbox size="small" disabled={!hasPhysical} checked={hasPhysical&&filters.physical.includes(t)} onChange={(_,v)=>update({...filters,physical:v?[...filters.physical,t]:filters.physical.filter(x=>x!==t)})}/>} label={physicalAttackTypeLabel(t)}/>)}</Box></Box>
@@ -47,7 +46,7 @@ export function BuildRecommendations({context,optimizerContext,stats,selectedFam
         <Autocomplete multiple size="small" options={categoryOptions} value={filters.categories} getOptionLabel={t=>weaponTypeLabels.get(t)??String(t)} onChange={(_,categories)=>update({...filters,categories})} renderInput={params=><TextField {...params} label="Focus weapon categories" placeholder="All categories"/>}/>
         <Typography variant="caption">These filters only affect melee weapons and weapon catalysts. Match any selected attack type and any selected category. Attack types follow the equipment menu, not every animation. True is Reforged’s repurposed Standard slot; critical attacks are not inferred from these tags. Dedicated casting tools are unaffected.</Typography>
       </>}
-      <Box sx={{display:"flex",flexWrap:"wrap",gap:1}}><Button variant="outlined" disabled={!filters.groups.length||running} onClick={run}>Find recommendations</Button><Button onClick={()=>{setExcludeOverride(undefined);update(initialFilters());}}>Clear recommendation filters</Button>{running&&<Button onClick={stop}>Cancel</Button>}</Box>
+      <Box sx={{display:"flex",flexWrap:"wrap",gap:1}}><Button variant="outlined" disabled={!filters.groups.length||running} onClick={run}>Find recommendations</Button><Button onClick={()=>{setExcludeCurrent(false);update(initialFilters());}}>Clear recommendation filters</Button>{running&&<Button onClick={stop}>Cancel</Button>}</Box>
       {running&&<Box><LinearProgress/><Typography variant="caption">{progress}</Typography></Box>}
       {error&&<Alert severity="error">{error}</Alert>}
       {result&&<>

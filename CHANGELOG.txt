@@ -27,6 +27,13 @@ by the Reforged mod itself.
 DECEMBER 1, 2026 — MULTI-WEAPON OPTIMIZATION AND BUILD SYNERGY
 ========================================================================
 Regulation: Reforged v2.3.10.1 (unchanged supported mod version).
+
+December 1, 2026 — recommendation exclusion hotfix
+- Make exclusion of main table results opt-in, defaulting to off in both
+  optimizers regardless of weapon, category, affinity or numeric filters.
+- Clear recommendation filters restores exclusion to off. Preserve selected
+  family exclusions and manual table exclusion. No formula or data changes.
+- Supersedes the automatic browsing-filter exclusion described in older entries.
 This release summary describes the intended final behavior. Older cumulative
 entries below preserve development history and may describe superseded
 intermediate behavior or historical validation results.
@@ -88,9 +95,8 @@ Build Synergy Recommendations
 - Add independent equipment group, weapon category and physical attack-type
   filters. The latter two affect melee weapons and weapon catalysts only.
   Match any selected value within each filter and combine filters together.
-- Search outside the main filtered results by default when explicit browsing
-  filters are active. Otherwise search the full compatible catalog. Effective
-  only and DLC alone do not exclude the entire table. Add an override checkbox.
+- Search the full compatible catalog by default regardless of main table
+  filters. Exclusion of existing table results is optional and off by default.
 - Extract equipment-menu physical attack-type flags from EquipParamWeapon.
   Display Reforged's True, Strike, Slash and Pierce names; retain compatible
   serialized metadata. Older databases without the flags disable this filter.
