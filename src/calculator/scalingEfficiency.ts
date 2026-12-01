@@ -12,6 +12,8 @@ const MAX = 99;
 const WINDOW = 5;
 // Practical threshold in marginal AR per invested attribute point.
 const PRACTICAL_MIN_AR = 1;
+// Absolute weak-gain guard: even the best relative option is weak at <=1 unit per move.
+export const WEAK_GAIN_PER_POINT = 1;
 // Match tableRenderers.round, including its floating point offset.
 const displayedAR = (value: number) => Math.floor(value + 1e-9);
 const labels: Record<EfficiencyStage, string> = {
@@ -84,8 +86,10 @@ export function analyzeScalingProfile(profile: Profile, level: number): Analysis
     if (stage >= 1 && previous < 1) soft.push(s);
     if (stage >= 2 && previous < 2) severe.push(s);
   }
+  const end = Math.min(hard, level + WINDOW);
+  const forwardRate = end > level ? (values[end] - values[level]) / (end - level) : 0;
   const stage: EfficiencyStage = level >= practical ? "capped" :
-    stages[level] === 2 ? "severe" : stages[level] === 1 ? "diminishing" : "efficient";
+    forwardRate <= WEAK_GAIN_PER_POINT + EPS || stages[level] === 2 ? "severe" : stages[level] === 1 ? "diminishing" : "efficient";
   let maxFuture = values[level];
   let maxDisplayed = displayed[level];
   for (let s = level + 1; s <= MAX; s++) {
@@ -115,8 +119,9 @@ export function affordableScaling(values: readonly number[], level: number, rema
   }
   return { rate, potential, end };
 }
-export function affordableStage(rate: number, best: number): EfficiencyStage {
+export function affordableStage(rate: number, best: number, absoluteRate = rate): EfficiencyStage {
   if (rate <= EPS || best <= EPS) return "capped";
+  if (absoluteRate <= WEAK_GAIN_PER_POINT + EPS) return "severe";
   const ratio = rate / best;
   return ratio <= .4 ? "severe" : ratio <= .75 ? "diminishing" : "efficient";
 }
@@ -282,11 +287,11 @@ export function makeScalingEfficiency(options: Options) {
         (analyses.length > 1 ? (remainingAttributePoints === undefined ? ' — colour follows best uncapped stat (if any): ' : ' — best affordable contributing stat (if any): ') + best.attribute.toUpperCase() : '')) +
         (remainingAttributePoints === undefined ? '' : '\n\nBudget mode — ' + remainingAttributePoints + ' point(s) available.' +
           '\n' + (remainingAttributePoints === 0 ? 'No affordable investment. Grey is budget exhaustion, not necessarily a hard cap.' :
-            'Colour ranks the best affordable 1–5 point average against the strongest attribute for ' + (spell ? 'this spell scaling type' : 'total weapon AR') + '. Green >75%, yellow >40%, orange >0%; grey = no positive short-window gain.') +
+            'Colour ranks the best affordable 1–5 point average against the strongest attribute for ' + (spell ? 'this spell scaling type' : 'total weapon AR') + '. Green >75%, yellow >40%, orange >0%; a positive average at or below 1 unrounded unit per point is always weak (orange), never green or yellow. Grey = no positive short-window gain.') +
           '\n' + analyses.map(a => a.attribute.toUpperCase() + ': affordable average ' + (a.budget?.rate ?? 0).toFixed(2) + ' ' + unit + '/point; ranking rate ' + (a.rankRate ?? 0).toFixed(2) + ' ' + (spell ? 'spell scaling' : 'total AR') + '/point; single-stat affordable gain up to +' + (a.budget?.potential ?? 0).toFixed(2) + ' (through effective ' + a.budget?.end + ').').join('\n') +
           '\nEach estimate spends the same shared pool separately; do not add them together. Not a globally optimal allocation. Unrestricted cap reference below:') +
         '\n\n' + analyses.map(a => describe(a.attribute, a.analysis)).join('\n\n') +
-        '\n\nSoft caps: sustained 5-point unrounded ' + unit + ' gains (75% / 40% of prior peak).' +
+        '\n\nSoft caps: sustained 5-point unrounded ' + unit + ' gains (75% / 40% of prior peak); an average at or below 1 is weak unless already practically capped.' +
         '\nPractical hard cap: no later full 5-point window averages at least 1 marginal ' + unit + ' per point (before rounding; displayed gains shown separately).';
       },
     };

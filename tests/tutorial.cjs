@@ -9,7 +9,7 @@ const moduleUnderTest = { exports: {} };
 new Function('module', 'exports', compiled.outputText)(moduleUnderTest, moduleUnderTest.exports);
 const { simpleSteps, advancedTopics, searchTutorialTopics } = moduleUnderTest.exports;
 assert.equal(simpleSteps.length, 6);
-assert.equal(advancedTopics.length, 17);
+assert.equal(advancedTopics.length, 18);
 for (const group of [simpleSteps, advancedTopics]) {
   assert.equal(new Set(group.map(s => s.id)).size, group.length);
   for (const section of group) {
@@ -18,8 +18,8 @@ for (const group of [simpleSteps, advancedTopics]) {
   }
 }
 assert.deepEqual(searchTutorialTopics('  '), advancedTopics);
-for (const [query, id] of [['NUMERIC scaling','ar'], ['Grafted Runes','investment'], ['Rune Level budgeting','level'], ['minimum locks','optimizer'], ['compare starting classes','classes'], ['CSV export','compare'], ['virtual rows','performance'], ['practical cap','caps'], ['equal priority','joint'], ['guard negation','properties']]) {
+for (const [query, id] of [['NUMERIC scaling','ar'], ['Grafted Runes','investment'], ['Rune Level budgeting','level'], ['minimum locks','optimizer'], ['compare starting classes','classes'], ['CSV export','compare'], ['virtual rows','performance'], ['practical cap','caps'], ['equal priority','joint'], ['guard negation','properties'], ['multi-weapon builds','multi-weapon']]) {
   assert(searchTutorialTopics(query).some(t => t.id === id), query);
 }
 assert.equal(searchTutorialTopics('not-a-real-tutorial-topic').length, 0);
-console.log('PASS: six simple tutorial steps, seventeen advanced topics, unique identifiers, required feature coverage, case-insensitive multiword search and empty results.');
+console.log('PASS: six simple tutorial steps, eighteen advanced topics, unique identifiers, required feature coverage, case-insensitive multiword search and empty results.');

@@ -273,6 +273,8 @@ export default function App() {
   } else {
     mainContent = (
       <WeaponTable
+        weaponCatalog={weapons}
+        hasRecommendationFilters={selectedWeapons.length > 0 || affinityIds.length > 0 || weaponTypes.length > 0 || Object.entries(numericFilters).some(([key,value]) => key !== "statusType" && value !== undefined)}
         optimizerContext={optimizerContext}
         onApplyOptimized={applyOptimizedAttributes}
         onUndoOptimization={undoOptimization}

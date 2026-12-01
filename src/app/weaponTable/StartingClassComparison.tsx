@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, LinearProgress, Typography } from "@mui/material";
 import { allAttributes } from "../../calculator/attributes.ts";
+import { isDedicatedCatalyst } from "./optimizerDisplay.ts";
 import { validOptimizerAllocation } from "../../calculator/attributeInvestment.ts";
 import type { ClassComparisonProgress, ClassComparisonResponse, ClassComparisonRow, OptimizerRequest } from "../../calculator/attributeOptimizer.ts";
 
@@ -32,6 +33,7 @@ export function StartingClassComparison({request}:{request:OptimizerRequest}) {
   const winners=rows?.filter(r=>r.best)??[];
   const current=rows?.find(r=>r.id===request.investment.startingClass);
   const best=winners[0]?.result;
+  const showAR=!isDedicatedCatalyst(request.weapon),showSorcery=!!request.weapon.sorceryTool,showIncantation=!!request.weapon.incantationTool;
   return <Box sx={{display:"grid",gap:1.5,borderTop:1,borderColor:"divider",pt:2}}>
     <Typography variant="h6">Best starting class</Typography>
     <Typography variant="body2">Compare all 16 starting classes for this weapon and affinity, using the same rune bonuses, weapon requirements, hand setting, locks and scaling priority. {request.investment.levelBudget ? `Same RL ${request.investment.levelBudget.level} and minimum VIG/MND/END targets before rune bonuses; each class receives its own offensive budget.` : "Same paid offensive-point budget, not fixed final Rune Level and VIG/MND/END targets."}</Typography>
@@ -42,8 +44,8 @@ export function StartingClassComparison({request}:{request:OptimizerRequest}) {
       <Alert severity={best?"success":"warning"}>{best?`Best ${winners.length===1?"class":"classes"}: ${winners.map(r=>r.label).join(", ")}. ${current?.best?"Your selected class is already optimal.":"Your current class has not been changed."}`:"No class can satisfy the current budget and locks."}</Alert>
       <Typography variant="caption">{best?`Priority: ${best.priority==="ar"?"AR":best.priority==="spell"?"Spell scaling":"Equal"}. Objective changes use the same current-allocation percentage reference for every class. ${current?.result?`Best versus selected class: ${(best.objectiveGain-current.result.objectiveGain).toFixed(4)} percentage points.`:""}`:""} All tied best classes are highlighted. Scores are compared before display rounding; exact locks may make some classes infeasible.</Typography>
       <Box sx={{overflowX:"auto"}}><Box component="table" sx={{width:"100%",textAlign:"right",borderCollapse:"collapse","& td, & th":{p:.5,borderBottom:1,borderColor:"divider"},"& td:first-of-type, & th:first-of-type":{textAlign:"left"}}}>
-        <thead><tr><th>Class</th><th>Points</th><th>AR</th><th>Sorcery</th><th>Incantation</th><th>Objective</th><th>Optimal stats (STR / DEX / INT / FAI / ARC)</th></tr></thead>
-        <tbody>{rows.map(row=><Box component="tr" key={row.id} sx={{color:row.best?"success.main":undefined,fontWeight:row.best?700:400}}><td>{row.label}{row.best?" · Best":""}{row.id===request.investment.startingClass?" · Current":""}</td>{row.result?<><td>{row.result.paidPoints}/{row.result.budget}</td><td>{row.result.optimal.ar.toFixed(2)}</td><td>{row.result.optimal.sorcery?.toFixed(2)??"—"}</td><td>{row.result.optimal.incantation?.toFixed(2)??"—"}</td><td>{signed(row.result.objectiveGain)}</td><td>{allAttributes.map(a=>row.result!.stats[a]).join(" / ")}</td></>:<td colSpan={6}>{row.reason??"Infeasible"}</td>}</Box>)}</tbody>
+        <thead><tr><th>Class</th><th>Points</th>{showAR&&<th>AR</th>}{showSorcery&&<th>Sorcery</th>}{showIncantation&&<th>Incantation</th>}<th>Objective</th><th>Optimal stats (STR / DEX / INT / FAI / ARC)</th></tr></thead>
+        <tbody>{rows.map(row=><Box component="tr" key={row.id} sx={{color:row.best?"success.main":undefined,fontWeight:row.best?700:400}}><td>{row.label}{row.best?" · Best":""}{row.id===request.investment.startingClass?" · Current":""}</td>{row.result?<><td>{row.result.paidPoints}/{row.result.budget}</td>{showAR&&<td>{row.result.optimal.ar.toFixed(2)}</td>}{showSorcery&&<td>{row.result.optimal.sorcery?.toFixed(2)??"—"}</td>}{showIncantation&&<td>{row.result.optimal.incantation?.toFixed(2)??"—"}</td>}<td>{signed(row.result.objectiveGain)}</td><td>{allAttributes.map(a=>row.result!.stats[a]).join(" / ")}</td></>:<td colSpan={3+Number(showAR)+Number(showSorcery)+Number(showIncantation)}>{row.reason??"Infeasible"}</td>}</Box>)}</tbody>
       </Box></Box>
       <Typography variant="caption">Recommendations only: no class, attributes or settings are changed. Select a class manually in the main calculator if you wish to explore it.</Typography>
     </>}

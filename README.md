@@ -2,10 +2,11 @@
 
 [**Open the calculator**](https://chasam1.github.io/elden-ring-weapon-calculator/)
 
-A weapon comparison and optimization tool dedicated to ELDEN RING Reforged.
-Supported regulation: **v2.3.10.1**. This fork focuses on weapon statistics and
-analysis rather than full character build planning. Vanilla, The Convergence,
-and Clever's regulations are not supported by this fork.
+A weapon comparison, attribute optimization and equipment discovery tool dedicated to ELDEN RING Reforged.
+Supported regulation: **v2.3.10.1**. This fork focuses on weapon statistics,
+shared offensive attribute allocation and equipment compatibility rather than
+full character build planning. Vanilla, The Convergence and Clever's regulations
+are not supported by this fork.
 
 ## Project history and credits
 
@@ -23,17 +24,65 @@ ManDude's calculator rather than the Reforged mod itself.
 
 ## Features
 
-- Compare attack rating (AR), status buildup, scaling, requirements, guard
-  negation, and other weapon statistics across upgrades and affinities.
-- Reforged-specific scaling rules and separate effective poise, critical,
+### Weapon comparison and analysis
+
+- Compare attack rating (AR), spell scaling, status buildup, requirements,
+  guard negation and other weapon statistics across upgrades and affinities.
+- Reforged-specific scaling rules and separate effective poise, critical
   and stamina-cost statistics based on invested attributes.
-- Scaling efficiency indicators, estimated caps, and next-point AR gains.
-- Weapon analysis graphs, pinned comparisons, favourites, advanced numeric
-  filters, and CSV export.
-- Customizable table columns, layouts, presets, sorting, frozen columns,
-  and shareable settings.
-- Optional virtualized rows and background calculations for large weapon
-  lists, plus compact database encoding and cached calculations.
+- Scaling efficiency colours, estimated caps and marginal AR/spell-scaling
+  gains, including guidance for transferring paid attribute points.
+- Weapon analysis graphs, pinned comparisons, favourites, numeric filters
+  and CSV export.
+- Customizable columns, layouts, presets, sorting, frozen columns and
+  shareable settings.
+- Optional virtualized rows and background calculations, compact database
+  encoding and cached calculations.
+
+### Attribute optimization and starting classes
+
+- Optimize a single weapon or a shared build of two to six exact weapon and
+  affinity variants with one offensive attribute distribution.
+- Assign weapon priority tiers: equal-tier weapons share an average of
+  relative objective gains; higher tiers are optimized first and lower
+  tiers break ties only.
+- Choose AR, spell scaling or Equal priority according to available channels.
+  Compare all 16 starting classes without automatically switching classes.
+- Use a manual offensive budget or derive it from Rune Level and minimum
+  Vigor, Mind and Endurance targets. Respect Grafted Rune bonuses, weapon
+  requirements, exact/minimum locks and the attribute limit of 99.
+- Maximize the chosen objective and prefer fewer paid points among equally
+  optimal allocations, leaving points unused when they cannot improve it.
+- Search the complete weapon catalog in the multi-weapon tab regardless of
+  main table filters. Selections, tiers and locks survive tab changes and
+  dialog closure during the session; page reload clears the draft.
+- Review per-weapon outcomes, apply the recommended allocation explicitly
+  and undo an applied optimization. Dedicated casting tools display only
+  spell scaling in optimizer results; weapon catalysts retain AR and casting.
+
+### Build Synergy Recommendations
+
+- Optional post-optimization equipment discovery, off by default, for both
+  single-weapon and shared builds.
+- Find up to two distinct weapon families per group: melee weapons, weapon
+  catalysts, glintstone staves, sacred seals and dual catalysts.
+- Filter melee weapons and weapon catalysts by weapon category and physical
+  attack type (True, Strike, Slash or Pierce). These are equipment-menu
+  classifications, not a breakdown of every attack animation.
+- Screen compatible equipment using optimized stats without applying them.
+  Exclude selected weapon families; optionally exclude variants in the main
+  table results. With no explicit browsing filters, search the full catalog
+  by default. Effective only and DLC alone do not activate table exclusion.
+- Rank by scaling utilization, category-relative performance and budget
+  efficiency where evaluated. Pin suggestions for comparison. The search
+  runs on demand in a cancellable background worker and is heuristic, not
+  an exhaustive global ranking or a DPS simulation.
+
+### Help and tutorials
+
+- Simple and searchable advanced tutorials explain inputs, calculations,
+  optimization, class selection, recommendations and limitations.
+- Optional control help and a Report a problem button are available in the app.
 
 ## Using the calculator
 
@@ -41,10 +90,23 @@ Enter your attributes and upgrade level, then filter by weapon type, weapon,
 or affinity. Click column headers to sort the results. Use Customize Columns
 to adjust the table and Weapon Tools for more detailed analysis.
 
+For optimization, enable the offensive point budget and choose a starting
+class. Enter in-game offensive totals including active Grafted Rune bonuses;
+enter Vigor, Mind and Endurance targets without free rune bonuses when using
+a Rune Level budget. In Weapon Tools, choose Optimize attributes or
+Multi-weapon build, select weapons and priorities, and run the optimizer.
+Review the results before applying attributes. Use the starting-class
+comparison to evaluate other origins, and optionally enable Build Synergy
+Recommendations after a successful optimization.
+
 The calculated values are not a complete combat damage simulation. Motion
 values, conditional buffs, enemy defenses, and the separate Reforged two-handed
-combat damage bonus are outside the scope of displayed weapon AR. See the
-[development guide](DEVELOPMENT.md) for calculation conventions and limitations.
+combat damage bonus are outside the scope of displayed weapon AR. Equal-tier
+optimization can trade one weapon's performance for another's; lower priority
+tiers cannot reduce the optimum of a higher tier. Full-budget optimization
+is exact within the calculator model; table guidance and equipment discovery
+are bounded or heuristic searches. See the [development guide](DEVELOPMENT.md)
+for calculation conventions and limitations.
 
 ## Development and maintenance
 
@@ -58,18 +120,28 @@ yarn start
 Validate the application and preview the production build:
 
 ```bash
+node tests/tutorial.cjs
 yarn test:regression
 yarn tsc --noEmit && yarn build
+node scripts/err-release-audit.cjs
 yarn preview
 ```
 
 To update regulation data, configure a local `buildData.env` with the
-WitchyBND and Reforged data paths, update the registered version and output
-filename as needed, then run:
+WitchyBND installation folder (not the executable) and Reforged data folder,
+update the registered version and output filename as needed, then run:
 
 ```bash
 yarn buildData:reforged
 ```
+
+Back up the existing database before regeneration. The current database
+includes physical attack-type metadata for recommendation filters; older
+databases without this metadata do not enable those filters. For a metadata-only
+regeneration of the same regulation version, verify that other data remains
+unchanged with `node scripts/err-verify-physical-metadata.cjs <backup-file>`.
+The read-only `node scripts/err-unused-point-examples.cjs` diagnostic checks
+representative unused-point cases against local regulation data.
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for extraction steps, the code map,
 testing guidance and deployment instructions. Keep local configuration and

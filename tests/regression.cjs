@@ -520,8 +520,8 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   for(const w of [neutral,{...neutral,attackElementInfluence:{[phys]:{str:0.5}}}]){
     const config={...investment,priority:'ar'};
     const result=opt.optimizeAttributes({weapon:w,scenario,investment:config,locked:['int']});
-    assert.deepEqual(result.stats,current);
-    assert(result.alternatives.length>0&&result.alternatives.length<=4);
+    assert.deepEqual(result.stats,{...floors,int:current.int});
+    assert.equal(result.alternatives.length,0); // no equal-cost distinct flat allocation
     const keys=new Set([JSON.stringify(result.stats)]);
     for(const stats of result.alternatives){
       assert(!keys.has(JSON.stringify(stats)));keys.add(JSON.stringify(stats));
@@ -654,4 +654,203 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   assert(source.includes('<OptimizerJob key={"optimizer:"+jobKey}'));
   assert(source.includes('<StartingClassComparison key={"class-comparison:"+jobKey}'));
   console.log('PASS: distinct React keys for optimizer and starting-class comparison (source guard).');
+}
+
+// Shared builds: test independent exhaustive allocation, strict tiers, weak
+// absolute gains, minimum-cost ties, requirement conflicts and worker messages.
+{
+  const multi=load('src/calculator/multiWeaponOptimizer.ts');
+  const opt=load('src/calculator/attributeOptimizer.ts');
+  const search=load('src/calculator/sharedBuildSearch.ts');
+  const investment=inv.normalizeInvestment({startingClass:'hero',budget:6});
+  const floors=inv.investmentMinimums(investment);
+  const scenario={...classScenario,attributes:floors,regularUpgradeLevel:0,specialUpgradeLevel:0,twoHanding:false,disableTwoHandingAttackPowerBonus:true};
+  const sword=(name,a,curve,requirements={})=>({...hybridWeapon,name,weaponName:name,sorceryTool:false,incantationTool:false,requirements,attack:[{[phys]:100}],attributeScaling:[{[a]:1}],attackElementCorrect:{[phys]:{[a]:true}},calcCorrectGraphs:{...hybridWeapon.calcCorrectGraphs,[phys]:curve},attackElementInfluence:undefined});
+  const a=sword('Test A','str',flatLinear),b=sword('Test B','dex',flatLinear);
+  const capA=sword('Cap A','str',flatLinear.map((v,i)=>i<=floors.str+2?v:flatLinear[floors.str+2]));
+  const capB=sword('Cap B','dex',flatLinear.map((v,i)=>i<=floors.dex+2?v:flatLinear[floors.dex+2]));
+  const nonlinear={...a,attributeScaling:[{str:1,dex:1}],attackElementCorrect:{[phys]:{str:true,dex:true}},attackElementInfluence:{[phys]:{str:.25,dex:.25}}};
+  const get=(w,stats)=>calc.default({...batch.attackOptions(w,scenario),attributes:stats,investedAttributes:stats,skipScalingEfficiency:true});
+  const request=(w1,w2,tier2=1,priority='ar')=>({weapons:[{id:'a',weapon:w1,tier:1},{id:'b',weapon:w2,tier:tier2}],scenario,investment:{...investment,priority},locked:[],minimumLocks:{}});
+  function oracle(req){
+    const baseline=req.weapons.map(w=>opt.makeOptimizerObjective(w.weapon,get(w.weapon,floors),req.investment.priority));
+    const tiers=[...new Set(req.weapons.map(w=>w.tier))].sort((a,b)=>a-b);
+    let best,paid=Infinity;const stats={...floors};
+    const visit=(i,left)=>{
+      if(i===5){
+        if(req.locked.some(a=>stats[a]!==floors[a])||calc.allAttributes.some(a=>stats[a]<(req.minimumLocks[a]??0)))return;
+        const results=req.weapons.map(w=>get(w.weapon,stats));if(results.some(r=>r.ineffectiveAttributes.length))return;
+        const values=results.map((r,i)=>baseline[i].score(opt.optimizerMetrics(req.weapons[i].weapon,r)));
+        const scores=tiers.map(t=>{const arr=values.filter((_,i)=>req.weapons[i].tier===t);return arr.reduce((n,v)=>n+v,0)/arr.length;});
+        const used=investment.budget-left,cmp=best?search.compareBuildScores(scores,best):1;
+        if(cmp>0||cmp===0&&used<paid){best=scores;paid=used;}return;
+      }
+      const k=calc.allAttributes[i];for(let n=0;n<=left;n++){stats[k]=floors[k]+n;visit(i+1,left-n);}
+    };visit(0,investment.budget);return {best,paid};
+  }
+  for(const [w1,w2] of [[a,b],[capA,capB],[nonlinear,b],[hybridWeapon,b]])for(const tier of [1,2])for(const priority of ['ar','spell','equal']){
+    const req=request(w1,w2,tier,priority),expected=oracle(req),snapshot=structuredClone(req);
+    const result=multi.optimizeMultiWeaponBuild(req);
+    assert.deepEqual(req,snapshot);assert(inv.validOptimizerAllocation(result.stats,req.investment));
+    assert.equal(search.compareBuildScores(result.tiers.map(t=>t.gain),expected.best),0);
+    assert.equal(result.paidPoints,expected.paid);assert.equal(result.weapons.length,2);
+    assert.equal(result.method,w1===nonlinear?'exhaustive search':'dynamic programming');
+  }
+  const balanced=multi.optimizeMultiWeaponBuild(request(capA,capB));
+  assert.equal(balanced.stats.str,floors.str+2);assert.equal(balanced.stats.dex,floors.dex+2);assert.equal(balanced.paidPoints,4);
+  const ranked=multi.optimizeMultiWeaponBuild(request(a,b,2));assert.equal(ranked.stats.str,floors.str+6);assert.equal(ranked.stats.dex,floors.dex);
+  const constrained={...request(a,{...b,requirements:{dex:floors.dex+2}},2),minimumLocks:{int:floors.int+1}};
+  const locked=multi.optimizeMultiWeaponBuild(constrained);assert(locked.stats.dex>=floors.dex+2);assert(locked.stats.int>=floors.int+1);
+  assert.throws(()=>multi.optimizeMultiWeaponBuild({...constrained,locked:['dex']}),/requirement/);
+  assert.throws(()=>multi.optimizeMultiWeaponBuild({...request(a,b),minimumLocks:{int:99}}),/Not enough/);
+  assert.throws(()=>multi.optimizeMultiWeaponBuild({...request(a,b),weapons:[{id:'a',weapon:a,tier:1},{id:'a',weapon:b,tier:1}]}),/distinct/);
+  const neutral={...a,attributeScaling:[{}],attackElementCorrect:{[phys]:{}}};
+  const noGain=opt.optimizeAttributes({weapon:neutral,scenario:{...scenario,attributes:{...floors,str:floors.str+3}},investment,locked:[]});
+  assert.equal(noGain.paidPoints,0);assert.deepEqual(noGain.stats,floors);
+  const cappedResult=opt.optimizeAttributes({weapon:capA,scenario,investment,locked:[]});assert.equal(cappedResult.paidPoints,2);
+  const equalCost={...a,attributeScaling:[{str:1,dex:1}],attackElementCorrect:{[phys]:{str:true,dex:true}}};
+  const tiedResult=opt.optimizeAttributes({weapon:equalCost,scenario,investment,locked:[]});
+  assert(tiedResult.alternatives.length>0);
+  for(const stats of tiedResult.alternatives){assert.equal(inv.spentAttributePoints(stats,investment),tiedResult.paidPoints);assert(Math.abs(opt.optimizerMetrics(equalCost,get(equalCost,stats)).ar-tiedResult.optimal.ar)<1e-7);}
+  // A one-point plateau is worth crossing when it unlocks a later gain.
+  const bridge=sword('Bridge','str',flatLinear.map((_,i)=>i<=floors.str+1?0:.05));
+  const bridgeResult=opt.optimizeAttributes({weapon:bridge,scenario,investment,locked:[]});assert.equal(bridgeResult.paidPoints,2);assert(bridgeResult.optimal.ar>bridgeResult.current.ar);
+  const weak=sword('Weak','str',flatLinear.map(v=>v/2));
+  const weakResult=calc.default({...batch.attackOptions(weak,scenario),investedAttributes:floors,runeBonuses:undefined,startingMinimums:floors,investmentOverBudget:false,investmentPriority:'ar',remainingAttributePoints:1});
+  assert.equal(weakResult.getScalingEfficiency(undefined,'str').stage,'severe');
+  assert.equal(eff.affordableStage(1,1),'severe');assert.equal(eff.affordableStage(2,2,1),'severe');assert.equal(eff.affordableStage(2,2,2),'efficient');
+  const messages=[];global.self={postMessage:m=>messages.push(structuredClone(m)),onmessage:null};
+  try{load('src/app/weaponTable/multiWeaponOptimizer.worker.ts');self.onmessage({data:request(capA,capB)});assert.equal(messages.at(-1).kind,'result');assert.equal(messages.at(-1).result.paidPoints,4);self.onmessage({data:{...request(a,b),weapons:[]}});assert.equal(messages.at(-1).kind,'error');}finally{delete global.self;}
+  console.log('PASS: multi-weapon shared allocations, exhaustive oracle, three priorities, strict tiers, locks, minimum paid cost, weak gains and worker contract.');
+}
+
+// Keep draft state outside the conditionally mounted multi-weapon tab.
+{
+  const dialog=fs.readFileSync(path.join(root,'src/app/weaponTable/WeaponInsights.tsx'),'utf8');
+  const build=fs.readFileSync(path.join(root,'src/app/weaponTable/MultiWeaponBuild.tsx'),'utf8');
+  assert(dialog.includes('useState<MultiWeaponBuildDraft>({entries:[],locked:[],minimumLocks:{}})'));
+  assert(dialog.includes('draft={multiWeaponDraft} setDraft={setMultiWeaponDraft}'));
+  assert(build.includes('const {entries,locked,minimumLocks}=draft;'));
+  assert(!build.includes('const [entries,setEntries]=useState'));
+  assert(build.includes('setDraft({entries:[],locked:[],minimumLocks:{}})'));
+  assert(build.includes('worker.current?.terminate()'));
+  console.log('PASS: multi-weapon draft ownership and reset wiring (source guard; browser lifecycle check separately).');
+}
+
+// Full catalog discovery and draft resolution are independent of filtered rows.
+{
+  const {resolveBuildWeapons,searchBuildWeapons}=load('src/app/weaponTable/multiWeaponCatalog.ts');
+  const nagakiba={name:'Quality Nagakiba',weaponName:'Nagakiba',affinityId:3};
+  const fated={name:'Fated Great Katana',weaponName:'Great Katana',affinityId:23};
+  const keen={name:'Keen Nagakiba',weaponName:'Nagakiba',affinityId:2};
+  const id=w=>insights.weaponKey(w);
+  const catalog=new Map([nagakiba,fated,keen].map(w=>[id(w),w]));
+  const entries=[{id:id(nagakiba),tier:1},{id:id(fated),tier:2}];
+  assert.deepEqual(searchBuildWeapons(catalog,[],'  QUALITY NAGAKIBA  '),[[id(nagakiba),nagakiba]]);
+  assert.deepEqual(searchBuildWeapons(catalog,entries,'nagakiba'),[[id(keen),keen]]);
+  assert.deepEqual(resolveBuildWeapons(catalog,entries),[{...entries[0],weapon:nagakiba},{...entries[1],weapon:fated}]);
+  assert.equal(resolveBuildWeapons(new Map([[id(fated),fated]]),entries).length,1); // actual database absence
+  assert.equal(searchBuildWeapons(new Map(Array.from({length:250},(_,i)=>[String(i),{name:'test '+i}])),[],'').length,200);
+  const source=f=>fs.readFileSync(path.join(root,f),'utf8');
+  assert(source('src/app/App.tsx').includes('weaponCatalog={weapons}'));
+  assert(source('src/app/weaponTable/WeaponTable.tsx').includes('<InsightsTools weaponCatalog={weaponCatalog}'));
+  assert(source('src/app/weaponTable/WeaponInsights.tsx').includes('setDraft={setMultiWeaponDraft} weaponCatalog={weaponCatalog}'));
+  const build=source('src/app/weaponTable/MultiWeaponBuild.tsx');
+  assert(build.includes('new Map(weaponCatalog.map(w=>[weaponKey(w),w]))'));
+  assert(build.includes('resolveBuildWeapons(catalog,entries)'));
+  assert(build.includes('entries.length!==weapons.length'));
+  assert(!build.includes('Weapon no longer matches filters'));
+  console.log('PASS: complete-catalog build search, exact affinity identity, missing-data guard and unfiltered prop wiring.');
+}
+
+// Shared priority availability and class comparisons retain the original reference.
+{
+  const multi=load('src/calculator/multiWeaponOptimizer.ts'),search=load('src/calculator/sharedBuildSearch.ts');
+  const investment=inv.normalizeInvestment({startingClass:'hero',budget:4,priority:'spell'});
+  const floors=inv.investmentMinimums(investment);
+  const scenario={...classScenario,attributes:floors,regularUpgradeLevel:0,specialUpgradeLevel:0,twoHanding:false};
+  const a={...onlyDex,name:'A',sorceryTool:false,incantationTool:false,requirements:{}},b={...a,name:'B',attributeScaling:[{str:1}],attackElementCorrect:{[phys]:{str:true}}};
+  const req={weapons:[{id:'a',weapon:a,tier:1},{id:'b',weapon:b,tier:2}],scenario,investment,locked:[],minimumLocks:{}};
+  assert.deepEqual(multi.buildPriorityAvailability(req.weapons,scenario),{ar:true,spell:false});
+  assert.equal(multi.effectiveBuildPriority(req),'equal');
+  assert.deepEqual(multi.buildPriorityAvailability([{id:'s',weapon:onlySpell,tier:1}],scenario),{ar:false,spell:true});
+  assert.deepEqual(multi.buildPriorityAvailability([...req.weapons,{id:'s',weapon:hybridWeapon,tier:1}],scenario),{ar:true,spell:true});
+  const before=structuredClone(req),rows=multi.compareBuildStartingClasses(req);
+  assert.deepEqual(req,before);assert.equal(rows.length,16);assert(rows.some(r=>r.best));
+  const own=rows.find(r=>r.id==='hero').result,ordinary=multi.optimizeMultiWeaponBuild(req);
+  assert.deepEqual(own,ordinary);
+  for(const row of rows){if(!row.result)continue;const config=inv.normalizeInvestment({...investment,startingClass:row.id});assert(inv.validOptimizerAllocation(row.result.stats,config));assert.deepEqual(row.result.weapons.map(w=>w.current),ordinary.weapons.map(w=>w.current));assert.equal(row.result.budget,4);assert.equal(row.best,search.compareBuildScores(row.result.tiers.map(t=>t.gain),rows[0].result.tiers.map(t=>t.gain))===0);}
+  const automatic=inv.normalizeInvestment({...investment,levelBudget:{level:15,vigor:15,mind:10,endurance:12}});
+  const autoReq={...req,investment:automatic};
+  for(const row of multi.compareBuildStartingClasses(autoReq)){const config=inv.normalizeInvestment({...automatic,startingClass:row.id});if(row.result){assert.equal(row.result.budget,config.budget);assert(inv.validOptimizerAllocation(row.result.stats,config));}else assert(row.reason);}
+  const impossible=multi.compareBuildStartingClasses({...req,minimumLocks:{int:99}});assert(impossible.every(r=>!r.result&&!r.best&&r.reason));
+  const flat={...a,attributeScaling:[{}],attackElementCorrect:{[phys]:{}}};
+  const tied=multi.compareBuildStartingClasses({...req,weapons:[{id:'a',weapon:flat,tier:1},{id:'b',weapon:flat,tier:2}]});assert(tied.every(r=>r.best&&r.result.paidPoints===0));
+  const messages=[];global.self={postMessage:m=>messages.push(structuredClone(m)),onmessage:null};
+  try{load('src/app/weaponTable/multiWeaponClassComparison.worker.ts');self.onmessage({data:req});assert.equal(messages.at(-1).kind,'result');assert.equal(messages.at(-1).rows.length,16);}finally{delete global.self;}
+  const ui=fs.readFileSync(path.join(root,'src/app/weaponTable/MultiWeaponBuild.tsx'),'utf8');assert(ui.includes('<MenuItem value="spell" disabled={!spell}>'));assert(ui.includes('key={"shared-class:"+key}'));assert(ui.includes('key={"shared-build:"+key}'));
+  console.log('PASS: shared priority availability, all-class comparison, fixed reference, class budgets, ties, infeasible classes and worker contract.');
+}
+
+// Dedicated casting-tool display is based on type, not name or casting flags.
+{
+  const {isDedicatedCatalyst}=load('src/app/weaponTable/optimizerDisplay.ts');
+  const {WeaponType}=load('src/calculator/weaponTypes.ts');
+  for(const weaponType of [WeaponType.GLINTSTONE_STAFF,WeaponType.SACRED_SEAL,WeaponType.DUAL_CATALYST]) assert.equal(isDedicatedCatalyst({weaponType}),true);
+  for(const weaponType of [WeaponType.DAGGER,WeaponType.STRAIGHT_SWORD,WeaponType.THRUSTING_SWORD,WeaponType.HAND_TO_HAND]) assert.equal(isDedicatedCatalyst({weaponType,sorceryTool:true,incantationTool:true}),false);
+  for(const file of ['AttributeOptimizer.tsx','StartingClassComparison.tsx','MultiWeaponBuild.tsx','MultiWeaponClassComparison.tsx']) {
+    const source=fs.readFileSync(path.join(root,'src/app/weaponTable',file),'utf8');
+    assert(source.includes('isDedicatedCatalyst('),file);
+  }
+  console.log('PASS: dedicated catalyst display classification and optimizer UI guards.');
+}
+
+// Build synergy recommendations use the real engine and only the requested categories.
+{
+  const {readPhysicalAttackTypes}=load('src/calculator/physicalAttackTypes.ts');
+  const rec=load('src/calculator/buildRecommendations.ts');
+  const {WeaponType}=load('src/calculator/weaponTypes.ts');
+  assert.deepEqual(readPhysicalAttackTypes({isNormalAttackType:1,isBlowAttackType:1,isSlashAttackType:0,isThrustAttackType:1}),['standard','strike','pierce']);
+  assert.equal(readPhysicalAttackTypes({isNormalAttackType:1}),undefined);
+  const make=(name,overrides={})=>({...onlyDex,name,weaponName:name,weaponType:WeaponType.KATANA,affinityId:0,variant:undefined,physicalAttackTypes:['pierce'],requirements:{},sorceryTool:false,incantationTool:false,...overrides});
+  const a=make('A'),a2={...a,name:'Keen A',affinityId:2},b=make('B',{physicalAttackTypes:['strike']}),c=make('C',{physicalAttackTypes:['slash']}),d=make('D',{weaponType:WeaponType.SPEAR}),e=make('E',{physicalAttackTypes:undefined}),f=make('F',{requirements:{dex:99}}),g=make('G'),h=make('H');
+  const staff={...onlySpell,name:'Staff',weaponName:'Staff',weaponType:WeaponType.GLINTSTONE_STAFF,affinityId:-1,requirements:{},incantationTool:false,sorceryTool:true};
+  const hybrid=make('Hybrid',{sorceryTool:true});
+  assert.equal(rec.recommendationGroup(hybrid),'weaponCatalyst');
+  assert.equal(rec.recommendationGroup(staff),'staff');
+  const filters={groups:['melee','staff'],physical:['strike','pierce'],categories:[WeaponType.KATANA]};
+  assert(rec.matchesRecommendationFilters(a,filters));assert(rec.matchesRecommendationFilters(b,filters));
+  assert(!rec.matchesRecommendationFilters(c,filters));assert(!rec.matchesRecommendationFilters(d,filters));assert(!rec.matchesRecommendationFilters(e,filters));
+  assert(rec.matchesRecommendationFilters(staff,filters));assert(!rec.matchesRecommendationFilters(hybrid,filters));
+  const investment=inv.normalizeInvestment({startingClass:'hero',budget:8,priority:'ar'});
+  const floors=inv.investmentMinimums(investment),stats={...floors,dex:floors.dex+2};
+  const scenario={...classScenario,attributes:stats,investedAttributes:stats,regularUpgradeLevel:0,specialUpgradeLevel:0,twoHanding:false};
+  const result=rec.recommendBuild({catalog:[a,a2,b,c,d,e,f,g,h,staff,hybrid],scenario,investment,filters,excludedIds:[rec.recommendationKey(g)],selectedFamilies:['H']});
+  assert.deepEqual(new Set(result.items.filter(w=>w.group==='melee').map(w=>w.family)),new Set(['A','B']));
+  assert.equal(result.items.filter(w=>w.group==='staff').length,1);
+  assert(!result.items.some(w=>w.family==='F'||w.family==='G'||w.family==='H'));
+  for(const w of result.items)assert(Number.isFinite(w.score));
+  console.log('PASS: synergy recommendation metadata, OR/AND filters, catalyst bypass, exclusions, legal requirements and family deduplication.');
+}
+
+// Build Synergy full-catalog discovery and Reforged terminology.
+{
+  const {recommendationExcludedIds,recommendationKey,recommendBuild}=load('src/calculator/buildRecommendations.ts');
+  const {physicalAttackTypeLabel}=load('src/calculator/physicalAttackTypes.ts');
+  const {WeaponType}=load('src/calculator/weaponTypes.ts');
+  const a={...onlyDex,name:'Discovery A',weaponName:'Discovery A',weaponType:WeaponType.KATANA,affinityId:0,requirements:{},sorceryTool:false,incantationTool:false,physicalAttackTypes:['standard']};
+  const b={...a,name:'Discovery B',weaponName:'Discovery B'};
+  assert.deepEqual(recommendationExcludedIds([a,b],false),[]);
+  assert.deepEqual(recommendationExcludedIds([a,a,b],true),[recommendationKey(a),recommendationKey(b)].sort());
+  assert.equal(physicalAttackTypeLabel('standard'),'True');
+  assert.equal(physicalAttackTypeLabel('strike'),'Strike');
+  const investment=inv.normalizeInvestment({startingClass:'hero',budget:8,priority:'ar'});
+  const floors=inv.investmentMinimums(investment),stats={...floors,dex:floors.dex+2};
+  const scenario={...classScenario,attributes:stats,investedAttributes:stats,regularUpgradeLevel:0,specialUpgradeLevel:0,twoHanding:false};
+  const request={catalog:[a,b],scenario,investment,filters:{groups:['melee'],physical:['standard'],categories:[]},selectedFamilies:[a.weaponName]};
+  const broad=recommendBuild({...request,excludedIds:recommendationExcludedIds([a,b],false)});
+  assert.deepEqual(broad.items.map(w=>w.family),[b.weaponName]);
+  const narrow=recommendBuild({...request,excludedIds:recommendationExcludedIds([a,b],true)});
+  assert.equal(narrow.items.length,0);
+  console.log('PASS: full-catalog discovery, explicit exclusion and True damage display.');
 }

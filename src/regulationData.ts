@@ -64,6 +64,7 @@ export interface EncodedWeaponJson {
   url?: string | null;
   affinityId: number;
   weaponType: WeaponType;
+  physicalAttackTypes?: Weapon["physicalAttackTypes"];
   requirements: Partial<Record<Attribute, number>>;
   attributeScaling: (readonly [Attribute, number])[];
   attack: (readonly [AttackPowerType, number])[];

@@ -121,7 +121,7 @@ function optimizeAllocation(request: OptimizerRequest, progress: (checked:number
   const additive=relevant.every(t=>!Object.keys(weapon.attackElementInfluence?.[t]??{}).length);
   type Candidate={stats:Attributes;score:number};
   let best:Candidate|undefined, checked=0;
-  const better=(candidate:Candidate,old:Candidate|undefined)=>!old||candidate.score>old.score+EPS||Math.abs(candidate.score-old.score)<=EPS&&distance(candidate.stats,currentStats)<distance(old.stats,currentStats);
+  const better=(candidate:Candidate,old:Candidate|undefined)=>!old||candidate.score>old.score+EPS||Math.abs(candidate.score-old.score)<=EPS&&(sum(candidate.stats)<sum(old.stats)||sum(candidate.stats)===sum(old.stats)&&distance(candidate.stats,currentStats)<distance(old.stats,currentStats));
   // Retain only a small number of distinct tied paths at each DP state.
   // The best path is still exact; the displayed alternatives are samples.
   const retain=(list:Candidate[],candidate:Candidate):Candidate[]=>{
@@ -129,7 +129,7 @@ function optimizeAllocation(request: OptimizerRequest, progress: (checked:number
     if(list.length&&candidate.score<list[0].score-EPS)return list;
     const maximum=Math.max(candidate.score,list[0]?.score??-Infinity);
     return [...list,candidate].filter(c=>c.score>=maximum-EPS)
-      .sort((a,b)=>b.score-a.score||distance(a.stats,currentStats)-distance(b.stats,currentStats)).slice(0,MAX_TIES);
+      .sort((a,b)=>b.score-a.score||sum(a.stats)-sum(b.stats)||distance(a.stats,currentStats)-distance(b.stats,currentStats)).slice(0,MAX_TIES);
   };
   let tied:Candidate[]=[];
   const record=(candidate:Candidate)=>{
@@ -160,16 +160,11 @@ function optimizeAllocation(request: OptimizerRequest, progress: (checked:number
     // dedicated cancellable worker; avoid main-thread fallback for long searches.
     const stats={...min};
     // An attribute absent from all objective correction maps cannot affect the
-    // score once requirements are met. Restore its current value as far as the
-    // remaining budget permits, rather than enumerating equivalent allocations.
+    // score once requirements are met. Keep it at its legal minimum rather
+    // than spending points on an equivalent allocation.
     const active=allAttributes.filter(a=>upper[a]>min[a]&&relevant.some(t=>!!weapon.attackElementCorrect[t]?.[a]));
-    const inactive=allAttributes.filter(a=>!active.includes(a));
     const visit=(i:number,left:number)=>{
       if(i===active.length){
-        for(const a of inactive){
-          const k=Math.max(0,Math.min(left,upper[a]-min[a],currentStats[a]-min[a]));
-          stats[a]=min[a]+k;left-=k;
-        }
         const r=evaluate(stats);tick();
         const value=score(r);
         if(!r.ineffectiveAttributes.length&&(!best||value>=best.score-EPS))record({stats:{...stats},score:value});
@@ -191,14 +186,13 @@ function optimizeAllocation(request: OptimizerRequest, progress: (checked:number
   // approximate DP sums. Never label rounded-but-unequal results as tied.
   const alternatives:Attributes[]=[];
   const addAlternative=(stats:Attributes)=>{
-    if(alternatives.length>=MAX_TIES-1||!legal(stats)||sameStats(stats,best!.stats)||alternatives.some(a=>sameStats(a,stats)))return;
+    if(alternatives.length>=MAX_TIES-1||!legal(stats)||sum(stats)!==sum(best!.stats)||sameStats(stats,best!.stats)||alternatives.some(a=>sameStats(a,stats)))return;
     const r=evaluate(stats);
     if(!r.ineffectiveAttributes.length&&Math.abs(score(r)-gain)<=1e-7)alternatives.push({...stats});
   };
   for(const c of tied)addAlternative(c.stats);
-  // Sample neutral single-point changes/transfers as well, including stats
-  // intentionally omitted from nonlinear enumeration because they cannot
-  // change the objective. No promise to enumerate every equivalent solution.
+  // Sample equal-cost neutral transfers too. No promise to enumerate every
+  // equivalent solution. Extra points that do not help are not alternatives.
   const winner=best.stats;
   for(const a of allAttributes)for(const delta of [-1,1]){
     addAlternative({...winner,[a]:winner[a]+delta});

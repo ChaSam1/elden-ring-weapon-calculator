@@ -3,7 +3,7 @@ CHANGELOG
 ========================================================================
 Fork maintained by ChaSam1
 Reforged data version: v2.3.10.1
-Release notes prepared: November 28, 2026
+Release notes prepared: December 1, 2026
 
 Original calculator creator: Tom Clark
 
@@ -22,6 +22,101 @@ retained. This changelog documents changes made by ChaSam1 relative to
 ManDude's fork, using Reforged v2.3.8.1 as the starting point. It is a
 cumulative feature and maintenance record, not a list of changes made
 by the Reforged mod itself.
+
+========================================================================
+DECEMBER 1, 2026 — MULTI-WEAPON OPTIMIZATION AND BUILD SYNERGY
+========================================================================
+Regulation: Reforged v2.3.10.1 (unchanged supported mod version).
+This release summary describes the intended final behavior. Older cumulative
+entries below preserve development history and may describe superseded
+intermediate behavior or historical validation results.
+
+Multi-weapon optimization
+-------------------------
+- Add shared optimization for two to six exact weapon/affinity variants,
+  using one offensive attribute distribution and common upgrade/hand settings.
+- Assign tiers 1–6. Equal-tier weapons use an equal-weight mean of relative
+  objective gains, not raw AR. Higher tiers take precedence; lower tiers
+  break ties only. Enforce requirements for every selected weapon.
+- Respect class/rune floors, paid budgets, exact/minimum locks and stat caps.
+  Show shared stats, per-weapon results, tier gains and paid/unused points.
+- Search the full decoded catalog independent of weapon, affinity, type,
+  DLC, Effective only and numeric table filters. Selected variants remain
+  available when filters change; only genuinely missing entries block search.
+- Retain the build draft and locks across dialog closure and tab changes
+  during the session. Clear build resets it; reload clears the session draft.
+  Cancel stale searches and rerun against current settings as necessary.
+- Use vector dynamic programming for additive objectives and exhaustive
+  engine evaluation for nonlinear objectives in a cancellable worker.
+
+Point economy and scaling guidance
+----------------------------------
+- In both optimizers prefer fewer paid points when objectives tie, then
+  the closest allocation. Do not allocate points to neutral attributes just
+  to exhaust a budget. Positive unrounded gains can still justify spending.
+- Restrict single-weapon tied alternatives to the same optimal paid cost.
+- Mark positive gains of at most one unrounded AR or spell-scaling unit per
+  point/move as weak rather than green or yellow solely by relative ranking.
+  Retain practical/mathematical cap conventions and bounded table guidance.
+
+Starting classes and catalyst display
+-------------------------------------
+- Compare all 16 classes for a shared build with a common percentage baseline,
+  priorities, requirements, rune bonuses and locks. Manual budgets stay fixed;
+  automatic mode uses the same Rune Level and VIG/MND/END minimum targets
+  with a class-specific offensive budget. Highlight tied best classes without
+  automatically changing the selected class or attributes.
+- Disable unavailable scaling priorities based on the selected shared build,
+  not the main weapon table; use applicable objective fallbacks.
+- Show only applicable spell scaling for dedicated staves, seals and dual
+  catalysts in both optimizer results and class comparisons. Weapon catalysts
+  retain AR and applicable casting values. Display changes do not change
+  the underlying objectives or rankings.
+
+Build Synergy Recommendations
+-----------------------------
+- Add an optional, disabled-by-default discovery section after optimization
+  in both optimizers. Search on request in a cancellable worker using the
+  proposed attributes, without automatically applying any changes.
+- Recommend up to two distinct weapon families per enabled group: melee,
+  weapon catalysts, staves, seals and dual catalysts. Require usable equipment,
+  exclude selected weapon families, and allow pinning for comparison.
+- Rank using scaling utilization and category-relative output; compare budget
+  efficiency for a limited additive shortlist. Nonlinear candidates use a
+  labelled screening estimate. Recommendations are heuristic, not an exact
+  global optimum or an actual combat DPS ranking.
+- Add independent equipment group, weapon category and physical attack-type
+  filters. The latter two affect melee weapons and weapon catalysts only.
+  Match any selected value within each filter and combine filters together.
+- Search outside the main filtered results by default when explicit browsing
+  filters are active. Otherwise search the full compatible catalog. Effective
+  only and DLC alone do not exclude the entire table. Add an override checkbox.
+- Extract equipment-menu physical attack-type flags from EquipParamWeapon.
+  Display Reforged's True, Strike, Slash and Pierce names; retain compatible
+  serialized metadata. Older databases without the flags disable this filter.
+  The metadata does not alter AR or simulate individual attack animations.
+
+Documentation, tests and release verification
+--------------------------------------------
+- Refresh the README and in-app tutorials to reflect the final release.
+  Preserve the original credits, license and cumulative changelog.
+- Add regression coverage for shared objectives, point economy, class ranking,
+  priority availability, catalyst classification, catalog independence and
+  recommendation screening/filtering. Add read-only diagnostics for unused
+  points and metadata-only database regeneration.
+- Local browser tests reported by the maintainer confirmed the following
+  shared-build results at Samurai RL200, VIG56/MND21/END46, +4 offensive runes,
+  AR priority, no locks, with 104 available paid offensive points:
+    Ripple Blade +25 / Ripple Crescent Halberd +25: 87 used, 17 unused.
+    Coded Sword +10 / Cipher Pata +10: 87 used, 17 unused.
+    Soldier's Crossbow +25 / Light Crossbow +25: 0 used, 104 unused.
+  These are calculator results, not in-game damage verification.
+- The maintainer reported successful local feature retesting and completion
+  of the data regeneration workflow. Exact final automated test/audit output
+  has not been recorded in these notes. Before deployment, run the tutorial
+  and regression tests, TypeScript check, production build and release audit.
+  Verify the production browser and deploy the compatible application and
+  regenerated database together.
 
 ========================================================================
 1. REGULATION DATA AND PROJECT SCOPE
@@ -697,6 +792,111 @@ Optimizer duplicate-button fix
   and results in the dialog after a scenario or constraint change.
 - Add a source regression guard against duplicate job keys or mounts.
 - No changes to weapon data, optimization objectives or calculation formulas.
+
+Multi-weapon build optimization and investment efficiency
+-------------------------------------------------------
+- Add a Multi-weapon build tab in Weapon Tools. Select two to six exact
+  weapon/affinity variants from matching or pinned weapons, using a single
+  shared attribute distribution, budget, hand and upgrade settings.
+- Assign priority tiers 1–6. Weapons at the same tier share an equal-weight
+  average of relative percentage objectives. Optimize higher tiers first;
+  lower tiers break ties only. AR, Spell scaling and Equal use the existing
+  per-weapon percentage normalization and supported-channel fallback.
+- Require every weapon to meet its requirements; preserve class/rune floors,
+  exact and minimum locks, and level-99 caps. Show per-weapon before/after AR
+  and casting metrics, tier scores, shared stats and paid/unused points.
+  Apply only on request; existing undo restores the prior allocation.
+- Use a dedicated cancellable worker. Additive objectives use vector dynamic
+  programming; nonlinear influence clamps use exhaustive engine evaluation.
+  Long nonlinear searches can be cancelled. Results are invalidated on
+  changes to the selected build, stats, budget, priorities or locks.
+- Prefer fewer paid points when objective scores tie, then the closest
+  allocation, in both single-weapon and shared-build optimizers. Do not fill
+  neutral attributes merely to retain an existing allocation. Single-weapon
+  alternatives must have equal paid cost as well as equal objective score.
+- Add an absolute weak-gain guard to scaling efficiency colours: positive
+  gains of at most one unrounded AR or spell scaling unit per point/move
+  cannot be green or yellow merely by being the best relative choice. Keep
+  percentage ranking and practical/mathematical cap conventions otherwise.
+- Extend tutorial and regression coverage for shared builds, tier objectives,
+  point economy and the weak-gain threshold. Final full production build and
+  browser verification are required before publishing.
+
+Multi-weapon draft retention
+----------------------------
+- Keep the multi-weapon build draft (weapon variants, priority tiers and
+  exact/minimum locks) in the mounted Weapon Tools dialog controller, so
+  closing the dialog or switching tabs no longer clears the selection.
+- Add an explicit Clear build button. Keep the draft session-only; reload
+  clears it. Cancel the worker and discard old results when the tab closes;
+  rerun against current settings after reopening. Preserve unavailable IDs
+  and warn if filters exclude selected weapons. Update tutorial guidance
+  and add a source-level regression guard.
+
+Multi-weapon build filter independence
+-------------------------------------
+- Resolve selected weapons against the complete decoded regulation catalog,
+  not the current filtered or pinned weapon-table rows. Search all weapon
+  and affinity variants directly in the multi-weapon tab, including those
+  outside the main weapon, affinity, type, DLC, requirement or numeric
+  filters. No full-database AR recalculation is needed for discovery.
+- Preserve selected variants and priority tiers when filters change. Only
+  genuinely missing database entries block the optimizer. Weapon requirements,
+  stat limits, budget, locks, worker cancellation and current scenario checks
+  remain unchanged. Update the tutorial and regression coverage.
+
+Shared build class comparison and priority availability
+-----------------------------------------------------
+- Disable unavailable AR or spell-scaling choices using the selected build
+  rather than filtered table rows. Use the same effective fallback in the
+  search and UI, without rewriting the saved global priority automatically.
+- Compare all 16 starting classes for the entire shared build using strict
+  tiers, common percentage baselines, all requirements, locks and runes.
+  Manual mode keeps paid budget fixed; automatic mode derives each class's
+  budget at the same Rune Level and VIG/MND/END targets. Highlight tied best
+  classes; show paid and unused points, tier gains, and recommended stats.
+  A cancellable worker discards stale results. No automatic class switching.
+- Add a read-only real-data diagnostic for Samurai RL200, VIG56/MND21/END46,
+  +4 offensive runes. Screen single-attribute AR weapons and verify unused
+  points with the actual calculator engine; print example pairs if found.
+- Extend tutorial and regression coverage. Local production/browser tests
+  remain required before release.
+
+Dedicated casting-tool optimizer display
+----------------------------------------
+- Dedicated Sacred Seals, Glintstone Staves and Dual Catalysts display only
+  applicable sorcery/incantation scaling in optimizer results. Weapon
+  catalysts retain AR and applicable spell scaling. Classification uses the
+  regulation weapon type, not names or casting flags.
+- Apply the same display convention to single and shared starting-class
+  comparisons. No changes to engine values, objectives or class rankings.
+- Update tutorial and add regression coverage for weapon-type classification.
+
+Build Synergy Recommendations
+-----------------------------
+- Optional post-optimization equipment discovery, disabled by default, for
+  single and shared builds. Explicit cancellable worker search; recommend at
+  most two distinct weapon families per group (melee, weapon catalysts, staves,
+  seals and dual catalysts). Use optimized attributes without applying them.
+- Screen the whole database, exclude selected families and current filtered
+  variants, require effective equipment, and rank scaling utilization plus
+  category-normalized output. Budget-optimize a limited additive shortlist;
+  nonlinear shortlist entries retain a clearly labelled screening estimate.
+- Independent group, weapon-category and physical attack-type filters.
+  Categories and physical types apply to melee and weapon catalysts only.
+  Use Standard/Strike/Slash/Pierce equipment-menu flags from EquipParamWeapon;
+  older databases lack these fields and disable that filter. No AR changes.
+- Add a read-only audit to verify database regeneration changed only the new
+  metadata; update tutorial and regression tests.
+
+Build Synergy discovery and Reforged terminology fix
+--------------------------------------------------
+- Search the complete catalog when no explicit browsing filters are active;
+  Effective only and DLC alone no longer cause universal table exclusion.
+  Add a user-overridable exclusion checkbox; always exclude selected families.
+- Display True instead of Standard for Reforged's repurposed physical slot.
+  Preserve existing serialized metadata; no regeneration or AR changes.
+- Improve empty-state guidance and update regression tests/tutorial.
 
 ========================================================================
 END OF CUMULATIVE CHANGELOG

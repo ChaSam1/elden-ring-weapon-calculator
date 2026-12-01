@@ -43,6 +43,9 @@ export interface Weapon {
    */
   weaponType: WeaponType;
 
+  /** Physical attack types shown in the equipment menu; absent in older databases. */
+  physicalAttackTypes?: import("./physicalAttackTypes.ts").PhysicalAttackType[];
+
   /**
    * Player attribute requirements to use the weapon effectively (without an attack rating penalty)
    */

@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
+import { readPhysicalAttackTypes } from "./calculator/physicalAttackTypes.ts";
 import { packRegulationData, parseRegulationData } from "./regulationPacking.ts";
 import { deepStrictEqual } from "node:assert";
 import makeDebug from "debug";
@@ -841,6 +842,7 @@ function parseWeapon(row: ParamRow): EncodedWeaponJson | null {
       : undefined,
     affinityId: isUniqueWeapon(row) ? -1 : affinityId,
     weaponType,
+    physicalAttackTypes: readPhysicalAttackTypes(row),
     requirements: {
       str: ifNotDefault(row.properStrength, 0),
       dex: ifNotDefault(row.properAgility, 0),

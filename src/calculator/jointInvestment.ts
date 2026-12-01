@@ -32,7 +32,7 @@ interface Options {
   evaluate: (effective: Attributes) => WeaponAttackResult;
 }
 interface Candidate { stats: Attributes; result: WeaponAttackResult; score: number; depth: number; rate: number; }
-interface Ranked { candidate: Candidate; rate: number; }
+interface Ranked { candidate: Candidate; rate: number; absoluteRate: number; }
 
 // Compare actual full-weapon results at each candidate allocation. A bounded
 // beam explores combined additions and point transfers, not independent caps.
@@ -51,6 +51,11 @@ export function makeJointInvestment(options: Options) {
   }
   function objective(r: WeaponAttackResult) {
     return ((useAR ? relative(totalAR(r), baseAR) : 0) + (useSpell ? spellChange(r) : 0)) / Math.max(1, Number(useAR) + Number(useSpell));
+  }
+  // Absolute guard is a classification only, never a mixed raw AR/spell objective.
+  // Test each selected channel in its own units; all weak channels imply orange.
+  function absoluteGain(a: WeaponAttackResult,b: WeaponAttackResult) {
+    return Math.max(0,...(useAR?[totalAR(a)-totalAR(b)]:[]),...(useSpell?spellTypes.map(t=>(a.spellScaling[t]??0)-(b.spellScaling[t]??0)):[]));
   }
   const cap = sum(invested) + Math.max(0, remaining);
   const floors = runeAttributeMinimums(runeBonuses, startingMinimums);
@@ -75,26 +80,33 @@ export function makeJointInvestment(options: Options) {
     bestRate = Math.max(bestRate,c.rate);
     const raised = allAttributes.filter(a => c.stats[a] > invested[a]);
     const rates = new Map<Attribute,number>();
+    const absoluteRates = new Map<Attribute,number>();
     for (const a of raised) {
       // Do not credit a weak stat with all the gains of stronger stats in a mixed plan.
       // Its conditional marginal contribution is measured with the other stats in
       // the candidate held fixed; the plan's net gain also includes donor losses.
+      const conditional = raised.length === 1 ? current : evalStats({...c.stats,[a]:invested[a]});
       const marginal = raised.length === 1 ? c.rate :
-        (c.score - objective(evalStats({...c.stats,[a]:invested[a]}))) / (c.stats[a]-invested[a]);
+        (c.score - objective(conditional)) / (c.stats[a]-invested[a]);
       const rate = Math.max(0, Math.min(c.rate, marginal));
-      rates.set(a,rate);
+      const absoluteRate = Math.min(absoluteGain(c.result,current)/c.depth, absoluteGain(c.result,conditional)/(raised.length===1?c.depth:c.stats[a]-invested[a]));
+      rates.set(a,rate);absoluteRates.set(a,absoluteRate);
       const previous = byAttribute.get(a);
-      if (rate > EPS && (!previous || rate > previous.rate + EPS || Math.abs(rate-previous.rate) <= EPS && better(c,previous.candidate))) byAttribute.set(a,{candidate:c,rate});
+      if (rate > EPS && (!previous || rate > previous.rate + EPS || Math.abs(rate-previous.rate) <= EPS && better(c,previous.candidate))) byAttribute.set(a,{candidate:c,rate,absoluteRate});
     }
     for (const t of allDamageTypes) {
       const rate = Math.max(0,...raised.filter(a => !!weapon.attackElementCorrect[t]?.[a]).map(a=>rates.get(a) ?? 0));
       if (rate <= EPS) continue;
-      const update = (map: Map<AttackPowerType, Ranked>) => {
+      const contributingRate = Math.max(0,...raised.filter(a=>!!weapon.attackElementCorrect[t]?.[a]).map(a=>absoluteRates.get(a)??0));
+      const update = (map: Map<AttackPowerType, Ranked>,delta:number) => {
         const previous = map.get(t);
-        if (!previous || rate > previous.rate + EPS || Math.abs(rate-previous.rate) <= EPS && better(c,previous.candidate)) map.set(t,{candidate:c,rate});
+        const absoluteRate=Math.min(contributingRate,delta/c.depth);
+        if (!previous || rate > previous.rate + EPS || Math.abs(rate-previous.rate) <= EPS && better(c,previous.candidate)) map.set(t,{candidate:c,rate,absoluteRate});
       };
-      if ((c.result.attackPower[t] ?? 0) > (current.attackPower[t] ?? 0) + EPS) update(byDamage);
-      if (spell && (c.result.spellScaling[t] ?? 0) > (current.spellScaling[t] ?? 0) + EPS) update(bySpell);
+      const damageDelta=(c.result.attackPower[t]??0)-(current.attackPower[t]??0);
+      const spellDelta=(c.result.spellScaling[t]??0)-(current.spellScaling[t]??0);
+      if (damageDelta>EPS) update(byDamage,damageDelta);
+      if (spell&&spellDelta>EPS) update(bySpell,spellDelta);
     }
     if (totalAR(c.result) > baseAR + EPS && better(c,byAR)) byAR = c;
   }
@@ -163,8 +175,9 @@ export function makeJointInvestment(options: Options) {
     const title = `${label} — joint investment guidance\n${remaining} point(s) available. ${belowFloor ? (startingMinimums ? "Entered stats below class/rune-adjusted minimum; correct them before searching." : "Entered stats below rune-adjusted minimum; correct them before searching.") : overBudget ? "Current allocation exceeds budget; reduce invested stats first." : "Both spending and transfers are checked together."}\n` +
       (candidate ? `Best found improving plan for this cell:\n${plan(candidate)}` : "No improving plan for this cell found within the search. Grey is not necessarily a hard cap.") +
       (best ? `\n\nBest overall plan found:\n${plan(best)}` : "\nNo improving legal allocation found within the search.") +
-      "\n\nCompares whole-weapon unrounded AR and supported casting channels. Equal weights their percentage gains equally; dual casting uses the mean of sorcery and incantation percentage gains. A move spends one point or transfers one invested point. Colours rank positive objective gain per move against the best found (>75% green, >40% yellow, otherwise orange). Searches up to five moves with a bounded beam; not a proof of global optimality.";
-    const result = {stage: affordableStage(ranked?.rate ?? candidate?.rate ?? 0,bestRate), title: title + (ranked ? `\nConditional ranking rate: ${sign(ranked.rate)}% per move (limited by its own contribution).` : "")};
+      "\n\nCompares whole-weapon unrounded AR and supported casting channels. Equal weights their percentage gains equally; dual casting uses the mean of sorcery and incantation percentage gains. A move spends one point or transfers one invested point. Colours rank positive percentage objective gain per move against the best found (>75% green, >40% yellow, otherwise orange). Positive gains at or below 1 unrounded AR or spell-scaling unit per move are weak, even when the best option; hybrid objectives check selected channels in their own units. Searches up to five moves with a bounded beam; not a proof of global optimality.";
+    const absoluteRate=ranked?.absoluteRate??(candidate?Math.min(absoluteGain(candidate.result,current),totalAR(candidate.result)-baseAR)/candidate.depth:0);
+    const result = {stage: affordableStage(ranked?.rate ?? candidate?.rate ?? 0,bestRate,absoluteRate), title: title + (ranked ? `\nConditional ranking rate: ${sign(ranked.rate)}% per move (limited by its own contribution).` : "")+`\nAbsolute gain guard: ${absoluteRate.toFixed(2)} unrounded unit(s) per move.`};
     displays.set(key,result);
     return result;
   };

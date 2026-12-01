@@ -1,0 +1,117 @@
+import getWeaponAttack, { adjustAttributesForTwoHanding, type Weapon } from "./calculator.ts";
+import { allAttributes, type Attribute, type Attributes } from "./attributes.ts";
+import { allDamageTypes, AttackPowerType } from "./attackPowerTypes.ts";
+import { investmentMinimums, normalizeInvestment, validOptimizerAllocation } from "./attributeInvestment.ts";
+import { attackOptions } from "./weaponBatch.ts";
+import { makeOptimizerObjective, optimizerMetrics, type OptimizerContext, type OptimizerMetrics } from "./attributeOptimizer.ts";
+import { availablePriority, type InvestmentPriority } from "./jointInvestment.ts";
+import { startingClasses } from "./startingClasses.ts";
+import { allocationTotal, compareBuildScores, searchSharedBuild } from "./sharedBuildSearch.ts";
+
+export const MAX_BUILD_WEAPONS=6;
+export interface BuildWeapon { id:string; weapon:Weapon; tier:number; }
+export interface MultiWeaponRequest extends OptimizerContext {
+  weapons:BuildWeapon[];
+  locked:Attribute[];
+  minimumLocks:Partial<Attributes>;
+}
+export interface BuildWeaponResult { id:string; name:string; tier:number; upgrade:number; priority:InvestmentPriority; current:OptimizerMetrics; optimal:OptimizerMetrics; gain:number; }
+export interface MultiWeaponResult {
+  stats:Attributes; minimums:Attributes; paidPoints:number; budget:number;
+  tiers:{tier:number; gain:number}[]; weapons:BuildWeaponResult[];
+  checked:number; method:"dynamic programming"|"exhaustive search";
+}
+export type MultiWeaponResponse={kind:"progress";checked:number}|{kind:"result";result:MultiWeaponResult}|{kind:"error";message:string};
+
+// Availability is based on the selected variants, not the main table filters.
+export function buildPriorityAvailability(weapons:readonly BuildWeapon[],scenario:OptimizerContext["scenario"]) {
+  const ar=weapons.some(({weapon})=>allDamageTypes.some(t=>(weapon.attack[attackOptions(weapon,scenario).upgradeLevel][t]??0)>0));
+  const spell=weapons.some(({weapon})=>!!(weapon.sorceryTool||weapon.incantationTool));
+  return {ar,spell};
+}
+export function effectiveBuildPriority(request:MultiWeaponRequest):InvestmentPriority {
+  const {ar,spell}=buildPriorityAvailability(request.weapons,request.scenario);
+  return availablePriority(request.investment.priority,ar,spell);
+}
+class InfeasibleBuildClassError extends Error {}
+export function optimizeMultiWeaponBuild(request:MultiWeaponRequest,progress:(checked:number)=>void=()=>undefined):MultiWeaponResult {
+  return optimizeBuild(request,progress,false);
+}
+function optimizeBuild(request:MultiWeaponRequest,progress:(checked:number)=>void,compareClass:boolean):MultiWeaponResult {
+  const {weapons,scenario,investment,locked,minimumLocks}=request;
+  if(weapons.length<2||weapons.length>MAX_BUILD_WEAPONS||new Set(weapons.map(w=>w.id)).size!==weapons.length)throw Error("Choose two to six distinct weapon/affinity variants.");
+  if(weapons.some(w=>!Number.isInteger(w.tier)||w.tier<1||w.tier>MAX_BUILD_WEAPONS))throw Error("Invalid weapon priority tier.");
+  const budget=investment.budget,current=scenario.attributes;
+  if(budget===null)throw new InfeasibleBuildClassError("Enable the budget or correct the Rune Level and non-offensive targets first.");
+  if(!compareClass&&!validOptimizerAllocation(current,investment))throw Error("Enable the budget and correct the current attributes first.");
+  const priority=effectiveBuildPriority(request);
+  const floors=investmentMinimums(investment),minimums={...floors};
+  const maximums:Attributes={str:99,dex:99,int:99,fai:99,arc:99};
+  const prepared=weapons.map(entry=>{
+    const options=attackOptions(entry.weapon,scenario);
+    const evaluate=(attributes:Attributes)=>getWeaponAttack({...options,attributes,investedAttributes:attributes,skipScalingEfficiency:true});
+    const objective=makeOptimizerObjective(entry.weapon,evaluate(current),priority);
+    return {...entry,options,evaluate,objective};
+  });
+  for(const a of allAttributes){
+    const v=minimumLocks[a];
+    if(v!==undefined){if(!Number.isInteger(v)||v<0||v>99)throw Error(`Invalid ${a.toUpperCase()} minimum.`);minimums[a]=Math.max(minimums[a],v);}
+    if(locked.includes(a)){if(current[a]<minimums[a])throw new InfeasibleBuildClassError(`${a.toUpperCase()} exact lock conflicts with its minimum.`);minimums[a]=maximums[a]=current[a];}
+    for(const w of prepared){
+      while(minimums[a]<=maximums[a]&&adjustAttributesForTwoHanding({weapon:w.weapon,attributes:minimums,twoHanding:w.options.twoHanding})[a]<(w.weapon.requirements[a]??0))minimums[a]++;
+      if(minimums[a]>maximums[a])throw new InfeasibleBuildClassError(`${w.weapon.name}: cannot meet ${a.toUpperCase()} requirement with these locks.`);
+    }
+  }
+  const extra=budget+allocationTotal(floors)-allocationTotal(minimums);
+  if(extra<0)throw new InfeasibleBuildClassError("Not enough paid points to satisfy every weapon requirement and lock.");
+  const tiers=[...new Set(weapons.map(w=>w.tier))].sort((a,b)=>a-b);
+  const counts=tiers.map(t=>weapons.filter(w=>w.tier===t).length);
+  const relevant=prepared.map(w=>{
+    const r=w.evaluate(minimums);
+    if(r.ineffectiveAttributes.length)throw new InfeasibleBuildClassError(`Cannot satisfy requirements for ${w.weapon.name}.`);
+    return allDamageTypes.filter(t=>(w.objective.useAR&&(r.baseAttackPower[t]??0)>0)||(w.objective.useSpell&&((t===AttackPowerType.MAGIC&&w.weapon.sorceryTool)||(t===AttackPowerType.HOLY&&w.weapon.incantationTool))));
+  });
+  const additive=prepared.every((w,i)=>relevant[i].every(t=>!Object.keys(w.weapon.attackElementInfluence?.[t]??{}).length));
+  const active=allAttributes.filter(a=>maximums[a]>minimums[a]&&prepared.some((w,i)=>relevant[i].some(t=>!!w.weapon.attackElementCorrect[t]?.[a])));
+  const evaluate=(stats:Attributes)=>{
+    const scores=tiers.map(()=>0);
+    for(const w of prepared){const r=w.evaluate(stats);if(r.ineffectiveAttributes.length)throw Error("Shared allocation failed a weapon requirement.");const i=tiers.indexOf(w.tier);scores[i]+=w.objective.score(optimizerMetrics(w.weapon,r))/counts[i];}
+    return scores;
+  };
+  const search=searchSharedBuild({minimums,maximums,current,extra,additive,active,evaluate,progress});
+  if(!validOptimizerAllocation(search.stats,investment)||allAttributes.some(a=>search.stats[a]<minimums[a]||search.stats[a]>maximums[a]))throw Error("Invalid shared allocation; nothing applied.");
+  return {...search,minimums,paidPoints:allocationTotal(search.stats)-allocationTotal(floors),budget,tiers:tiers.map((tier,i)=>({tier,gain:search.scores[i]})),weapons:prepared.map(w=>{
+    const optimal=optimizerMetrics(w.weapon,w.evaluate(search.stats));
+    return {id:w.id,name:w.weapon.name,tier:w.tier,upgrade:w.options.upgradeLevel,priority:w.objective.priority,current:w.objective.current,optimal,gain:w.objective.score(optimal)};
+  })};
+}
+
+export interface BuildClassRow { id:string; label:string; best:boolean; result?:MultiWeaponResult; reason?:string; }
+export interface BuildClassProgress { completed:number; total:number; label:string; checked:number; }
+export type BuildClassResponse={kind:"progress";progress:BuildClassProgress}|{kind:"result";rows:BuildClassRow[]}|{kind:"error";message:string};
+const tierScores=(result:MultiWeaponResult)=>result.tiers.map(t=>t.gain);
+// All candidates keep the ORIGINAL current stats and percentage reference.
+// In automatic mode only the class-derived budget and protected floors change.
+export function compareBuildStartingClasses(request:MultiWeaponRequest,report:(p:BuildClassProgress)=>void=()=>undefined):BuildClassRow[] {
+  if(!request.investment.levelBudget&&!validOptimizerAllocation(request.scenario.attributes,request.investment))throw Error("Enable the budget and correct the current allocation first.");
+  const rows:BuildClassRow[]=[];
+  let checked=0;
+  for(const c of startingClasses){
+    const row:BuildClassRow={id:c.id,label:c.label,best:false};
+    const send=(n:number)=>report({completed:rows.length,total:startingClasses.length,label:c.label,checked:checked+n});
+    send(0);
+    try{
+      const investment=normalizeInvestment({...request.investment,startingClass:c.id});
+      row.result=optimizeBuild({...request,investment},send,true);
+      checked+=row.result.checked;
+    }catch(error){
+      if(!(error instanceof InfeasibleBuildClassError))throw error;
+      row.reason=error.message;
+    }
+    rows.push(row);
+  }
+  rows.sort((a,b)=>a.result&&b.result?compareBuildScores(tierScores(b.result),tierScores(a.result))||a.label.localeCompare(b.label):a.result?-1:b.result?1:a.label.localeCompare(b.label));
+  const best=rows[0]?.result;
+  for(const row of rows)row.best=!!best&&!!row.result&&compareBuildScores(tierScores(row.result),tierScores(best))===0;
+  return rows;
+}
