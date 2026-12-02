@@ -923,3 +923,30 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   try{load('src/app/weaponTable/buildRecommendations.worker.ts');self.onmessage({data:{...request,filters:{...filters,focus:'stance'}}});assert.equal(messages.at(-1).kind,'result');assert.equal(messages.at(-1).result.items[0].id,rec.recommendationKey(heavy));}finally{delete global.self;}
   console.log('PASS: goal-aware screening, affinity tradeoffs, cross-category normalization, critical ranking, dedicated catalyst independence and worker contract.');
 }
+
+// Single-weapon optimizer discovery is independent of table filters and pagination.
+{
+  const {singleWeaponSelection}=load('src/app/weaponTable/multiWeaponCatalog.ts');
+  const id=w=>insights.weaponKey(w);
+  const blessed={name:'Blessed Goldvine Branchstaff',weaponName:'Goldvine Branchstaff',affinityId:21};
+  const fated={...blessed,name:'Fated Goldvine Branchstaff',affinityId:23,requirements:{fai:99}};
+  const fillers=Array.from({length:230},(_,i)=>({name:'Other '+i,weaponName:'Other '+i,affinityId:0}));
+  const catalog=new Map([...fillers,blessed,fated].map(w=>[id(w),w]));
+  const found=singleWeaponSelection(catalog,'','  FATED GOLDVINE BRANCHSTAFF  ');
+  assert.deepEqual(found.choices,[[id(fated),fated]]);assert.equal(found.weapon,undefined);
+  const selected=singleWeaponSelection(catalog,id(fated),'blessed');
+  assert.equal(selected.weapon,fated);assert.deepEqual(selected.choices,[[id(blessed),blessed],[id(fated),fated]]);
+  const broad=singleWeaponSelection(catalog,id(fated),'');
+  assert.equal(broad.matchCount,200);assert.equal(broad.choices.length,201);assert.equal(broad.weapon,fated);
+  const empty=singleWeaponSelection(catalog,id(fated),'not a weapon');
+  assert.equal(empty.matchCount,0);assert.equal(empty.weapon,fated);assert.deepEqual(empty.choices,[[id(fated),fated]]);
+  const missing=singleWeaponSelection(new Map([[id(blessed),blessed]]),id(fated),'');
+  assert.equal(missing.weapon,undefined);assert.deepEqual(missing.choices,[[id(blessed),blessed]]);
+  const ui=fs.readFileSync(path.join(root,'src/app/weaponTable/WeaponInsights.tsx'),'utf8');
+  assert(ui.includes('new Map(weaponCatalog.map(w=>[weaponKey(w),w]))'));
+  assert(ui.includes('singleWeaponSelection(optimizerCatalog,optimizerSelected,optimizerSearch)'));
+  assert(ui.includes('weapon={optimizerWeapon}'));
+  assert(ui.includes('onClick={()=>onPin(optimizerSelected)}'));
+  assert(!ui.includes('Search matching weapons'));assert(!ui.includes('tab === "optimizer" && needle ? allFilteredRows'));
+  console.log('PASS: independent single-weapon catalog search, exact affinity, retained selection, search cap and missing-weapon guard.');
+}

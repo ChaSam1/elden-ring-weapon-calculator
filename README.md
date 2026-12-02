@@ -53,9 +53,10 @@ ManDude's calculator rather than the Reforged mod itself.
   requirements, exact/minimum locks and the attribute limit of 99.
 - Maximize the chosen objective and prefer fewer paid points among equally
   optimal allocations, leaving points unused when they cannot improve it.
-- Search the complete weapon catalog in the multi-weapon tab regardless of
-  main table filters. Selections, tiers and locks survive tab changes and
-  dialog closure during the session; page reload clears the draft.
+- Search the complete weapon catalog in both optimizer tabs regardless of
+  main table filters, including weapons with unmet requirements. The single
+  weapon selection and shared build selections, tiers and shared locks survive
+  tab changes and dialog closure during the session; page reload clears them.
 - Review per-weapon outcomes, apply the recommended allocation explicitly
   and undo an applied optimization. Dedicated casting tools display only
   spell scaling in optimizer results; weapon catalysts retain AR and casting.

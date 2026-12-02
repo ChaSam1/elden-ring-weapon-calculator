@@ -3,7 +3,7 @@ CHANGELOG
 ========================================================================
 Fork maintained by ChaSam1
 Reforged data version: v2.3.10.1
-Release notes prepared: December 1, 2026
+Release notes prepared: December 2, 2026
 
 Original calculator creator: Tom Clark
 
@@ -27,6 +27,20 @@ by the Reforged mod itself.
 DECEMBER 1, 2026 — MULTI-WEAPON OPTIMIZATION AND BUILD SYNERGY
 ========================================================================
 Regulation: Reforged v2.3.10.1 (unchanged supported mod version).
+
+December 2, 2026 — single-weapon optimizer catalog independence
+- Search the complete decoded catalog in Optimize attributes, independent
+  of weapon, category, affinity, DLC, Effective only and numeric table
+  filters, including weapons whose requirements are not yet met.
+- Keep a separate single-weapon selection and search in the dialog controller.
+  Retain the selected exact variant across table filter, search and tab changes
+  and dialog closure; choose another weapon explicitly. Page reload clears it.
+- Limit dropdown matches to 200 plus the current selection. Use the existing
+  scenario upgrade settings; retain pinning, budget/requirement checks and
+  class comparison. Analysis and Compare retain displayed/pinned-row behavior.
+- Add regression checks and update README/tutorial. No data or formula changes.
+  Local production compilation and browser verification remain release checks.
+
 
 December 1, 2026 — goal-aware Build Synergy Recommendations
 - Add General build synergy (default), Attack power focus, Damage + poise

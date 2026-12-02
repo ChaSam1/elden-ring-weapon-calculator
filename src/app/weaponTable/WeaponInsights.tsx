@@ -7,6 +7,8 @@ import type { WeaponTableRowData } from "./tableTypes.ts";
 import { AttributeOptimizer, type OptimizerToolsProps } from "./AttributeOptimizer.tsx";
 import { MultiWeaponBuild, type MultiWeaponBuildDraft } from "./MultiWeaponBuild.tsx";
 import type { Weapon } from "../../calculator/weapon.ts";
+import { attackOptions } from "../../calculator/weaponBatch.ts";
+import { singleWeaponSelection } from "./multiWeaponCatalog.ts";
 import { WeaponAnalysis } from "./WeaponAnalysis.tsx";
 import { Compare } from "./WeaponComparison.tsx";
 import { weaponKey, exportWeaponRows, type NumericFilters } from "./weaponInsights.ts";
@@ -16,18 +18,37 @@ export const InsightsDialog = memo(function InsightsDialog({weaponCatalog,rows,a
   const [tab,setTab]=useState("analysis");const [selected,setSelected]=useState("");const [search,setSearch]=useState("");
   // The dialog controller survives close/tab changes; the worker and results do not.
   const [multiWeaponDraft,setMultiWeaponDraft]=useState<MultiWeaponBuildDraft>({entries:[],locked:[],minimumLocks:{}});
+  // Analysis and comparison still work with displayed/pinned table rows.
   const choices=useMemo(()=>{
-    if (!open || (tab !== "analysis" && tab !== "compare" && tab !== "optimizer")) return [];
+    if (!open || (tab !== "analysis" && tab !== "compare")) return [];
     const needle = search.toLowerCase();
-    const source = tab === "optimizer" && needle ? allFilteredRows : rows;
-    return source.filter(([w])=>w.name.toLowerCase().includes(needle)).slice(0,tab === "optimizer" ? 250 : source.length);
-  },[open,tab,rows,allFilteredRows,search]);
-  const row=open && (tab === "analysis" || tab === "compare" || tab === "optimizer") ? ((tab === "optimizer" ? allFilteredRows : rows).find(([w])=>weaponKey(w)===selected)??pinnedRows.find(([w])=>weaponKey(w)===selected)??choices[0]) : undefined;
+    return rows.filter(([w])=>w.name.toLowerCase().includes(needle));
+  },[open,tab,rows,search]);
+  const row=open && (tab === "analysis" || tab === "compare") ? (rows.find(([w])=>weaponKey(w)===selected)??pinnedRows.find(([w])=>weaponKey(w)===selected)??choices[0]) : undefined;
+  // The single optimizer owns a separate selection and searches the decoded catalog.
+  const [optimizerSearch,setOptimizerSearch]=useState("");
+  const [optimizerSelected,setOptimizerSelected]=useState("");
+  const optimizerCatalog=useMemo(()=>new Map(weaponCatalog.map(w=>[weaponKey(w),w])),[weaponCatalog]);
+  const optimizerSelection=useMemo(()=>open&&tab==="optimizer"?singleWeaponSelection(optimizerCatalog,optimizerSelected,optimizerSearch):undefined,[open,tab,optimizerCatalog,optimizerSelected,optimizerSearch]);
+  const optimizerWeapon=optimizerSelection?.weapon;
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth="md"><DialogTitle>Weapon Tools</DialogTitle>{open && <DialogContent dividers>
     <Box sx={{display:"flex",flexWrap:"wrap",gap:1,mb:2}}>{[["analysis","Analysis"],["optimizer","Optimize attributes"],["multi","Multi-weapon build"],["compare","Compare / favourites"],["filters","Numeric filters"],["export","Export"]].map(([v,l])=><Button key={v} title={help(({analysis:"Inspect AR curves, cap estimates and attribute contributions.",optimizer:"Find the best legal attribute distribution within the selected budget, priority and locks.",multi:"Optimize one shared allocation for multiple weapon and affinity variants with ordered priority tiers.",compare:"Compare pinned weapons side by side and manage favourites.",filters:"Filter matching weapons by numeric statistics before sorting and the display limit.",export:"Download calculated weapon statistics as a CSV file."} as Record<string,string>)[v])} size="small" variant={tab===v?"contained":"outlined"} onClick={()=>setTab(v)}>{l}</Button>)}</Box>
-    {(tab==="analysis"||tab==="compare"||tab==="optimizer")&&<Box sx={{display:"flex",gap:1,flexWrap:"wrap",mb:2}}><TextField size="small" label={tab==="optimizer"?"Search matching weapons":"Search displayed weapons"} title={help("Narrow the weapon selector by name; optimizer search includes all matching results, up to 250 choices.")} value={search} onChange={e=>setSearch(e.target.value)}/><TextField select size="small" label="Weapon" title={help("Choose a weapon to analyze or pin for comparison.")} value={row?weaponKey(row[0]):""} onChange={e=>setSelected(e.target.value)} sx={{flex:1,minWidth:180}}>{[...new Map([...choices,...pinnedRows,...(row?[row]:[])].map(r=>[weaponKey(r[0]),r])).values()].map(([w,r])=><MenuItem key={weaponKey(w)} value={weaponKey(w)}>{w.name} +{r.upgradeLevel}</MenuItem>)}</TextField>{row&&<Button variant="outlined" size="small" title={help("Pin or unpin this weapon for comparison; pins persist when filters change.")} onClick={()=>onPin(weaponKey(row[0]))}>{pinnedKeys.includes(weaponKey(row[0]))?"Unpin":"Pin"}</Button>}</Box>}
+    {(tab==="analysis"||tab==="compare")&&<Box sx={{display:"flex",gap:1,flexWrap:"wrap",mb:2}}><TextField size="small" label="Search displayed weapons" title={help("Narrow the displayed weapon selector by name.")} value={search} onChange={e=>setSearch(e.target.value)}/><TextField select size="small" label="Weapon" title={help("Choose a weapon to analyze or pin for comparison.")} value={row?weaponKey(row[0]):""} onChange={e=>setSelected(e.target.value)} sx={{flex:1,minWidth:180}}>{[...new Map([...choices,...pinnedRows,...(row?[row]:[])].map(r=>[weaponKey(r[0]),r])).values()].map(([w,r])=><MenuItem key={weaponKey(w)} value={weaponKey(w)}>{w.name} +{r.upgradeLevel}</MenuItem>)}</TextField>{row&&<Button variant="outlined" size="small" title={help("Pin or unpin this weapon for comparison; pins persist when filters change.")} onClick={()=>onPin(weaponKey(row[0]))}>{pinnedKeys.includes(weaponKey(row[0]))?"Unpin":"Pin"}</Button>}</Box>}
+    {tab==="optimizer"&&optimizerSelection&&<Box sx={{display:"grid",gap:1,mb:2}}>
+      <Box sx={{display:"flex",gap:1,flexWrap:"wrap"}}>
+        <TextField size="small" label="Search all weapons" title={help("Search the full decoded weapon catalog, independent of main table filters.")} value={optimizerSearch} onChange={e=>setOptimizerSearch(e.target.value)}/>
+        <TextField select size="small" label="Weapon / affinity" value={optimizerWeapon?optimizerSelected:""} onChange={e=>setOptimizerSelected(e.target.value)} sx={{flex:1,minWidth:180}}>
+          <MenuItem value="">Select weapon</MenuItem>
+          {optimizerSelection.choices.map(([id,w])=><MenuItem key={id} value={id}>{w.name} +{attackOptions(w,optimizerContext.scenario).upgradeLevel}</MenuItem>)}
+        </TextField>
+        {optimizerWeapon&&<Button variant="outlined" size="small" title={help("Pin or unpin this weapon for comparison; pins persist when filters change.")} onClick={()=>onPin(optimizerSelected)}>{pinnedKeys.includes(optimizerSelected)?"Unpin":"Pin"}</Button>}
+      </Box>
+      <Typography variant="caption">Search all weapon and affinity variants, regardless of main table filters. Showing up to 200 matches plus your current selection. Choose a weapon from the dropdown; searching does not change the selected weapon.</Typography>
+      {optimizerSelection.matchCount===0&&<Typography variant="body2">No catalog matches for this search. {optimizerWeapon?"Your selected weapon is unchanged.":"Try another weapon name."}</Typography>}
+      {optimizerSelected&&!optimizerWeapon&&<Typography color="warning.main" variant="body2">The previously selected weapon is missing from the loaded database. Choose another weapon.</Typography>}
+    </Box>}
     {tab==="analysis"&&(row?<WeaponAnalysis row={row}/>:<Typography>No weapon available.</Typography>)}
-    {tab==="optimizer"&&(row?<AttributeOptimizer recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}} key={weaponKey(row[0])} weapon={row[0]} optimizerContext={optimizerContext} onApplyOptimized={onApplyOptimized} onOptimizerInvestment={onOptimizerInvestment} onUndoOptimization={onUndoOptimization} canUndoOptimization={canUndoOptimization}/>:<Typography>No weapon available.</Typography>)}
+    {tab==="optimizer"&&(optimizerWeapon?<AttributeOptimizer recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}} key={weaponKey(optimizerWeapon)} weapon={optimizerWeapon} optimizerContext={optimizerContext} onApplyOptimized={onApplyOptimized} onOptimizerInvestment={onOptimizerInvestment} onUndoOptimization={onUndoOptimization} canUndoOptimization={canUndoOptimization}/>:<Typography>Choose a weapon and affinity from the full catalog to optimize.</Typography>)}
     {tab==="multi"&&<MultiWeaponBuild recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}} draft={multiWeaponDraft} setDraft={setMultiWeaponDraft} weaponCatalog={weaponCatalog} optimizerContext={optimizerContext} onApplyOptimized={onApplyOptimized} onOptimizerInvestment={onOptimizerInvestment} onUndoOptimization={onUndoOptimization} canUndoOptimization={canUndoOptimization}/>}
     {tab==="compare"&&<Compare rows={pinnedRows} onRemove={onPin}/>}
     {tab==="filters"&&<Box sx={{display:"grid",gap:2}}><Typography variant="body2">Filters apply to all matching weapons before sorting and the display limit. Blank fields are disabled.</Typography>{([["minAR","Minimum AR"],["maxWeight","Maximum weight"],["minPoise","Minimum effective poise"],["minCrit","Minimum effective critical rating"],["maxStamina","Maximum effective stamina cost (%)"],["minStatus","Minimum status buildup"]] as const).map(([key,label])=><TextField key={key} size="small" type="number" label={label} title={help(`${label}: enter a limit to filter all matching weapons; leave blank to disable.`)} value={filters[key]??""} onChange={e=>{const n=Number(e.target.value);onFilters({...filters,[key]:e.target.value===""||!Number.isFinite(n)?undefined:n});}}/>)}<TextField select size="small" label="Status type" title={help("Select which buildup the minimum status filter applies to; Any uses the largest buildup.")} value={filters.statusType===undefined?"any":String(filters.statusType)} onChange={e=>onFilters({...filters,statusType:e.target.value==="any"?undefined:Number(e.target.value) as AttackPowerType})}><MenuItem value="any">Any status</MenuItem>{allStatusTypes.map(t=><MenuItem key={t} value={String(t)}>{damageTypeLabels.get(t)??String(t)}</MenuItem>)}</TextField><Button title={help("Remove all numeric filters.")} onClick={()=>onFilters({})}>Clear filters</Button></Box>}

@@ -23,3 +23,13 @@ export function searchBuildWeapons(catalog: ReadonlyMap<string, Weapon>, entries
   }
   return results;
 }
+
+// A single selection remains valid across searches and table-filter changes.
+// The dropdown retains the selected variant even beyond the search limit.
+export function singleWeaponSelection(catalog: ReadonlyMap<string, Weapon>, selected: string, query: string) {
+  const matches = searchBuildWeapons(catalog, [], query);
+  const weapon = catalog.get(selected);
+  const choices: [string, Weapon][] = [...matches];
+  if (weapon && !choices.some(([id]) => id === selected)) choices.push([selected, weapon]);
+  return {weapon, choices, matchCount: matches.length};
+}
