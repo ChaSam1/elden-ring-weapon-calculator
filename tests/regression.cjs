@@ -673,15 +673,15 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   const get=(w,stats)=>calc.default({...batch.attackOptions(w,scenario),attributes:stats,investedAttributes:stats,skipScalingEfficiency:true});
   const request=(w1,w2,tier2=1,priority='ar')=>({weapons:[{id:'a',weapon:w1,tier:1},{id:'b',weapon:w2,tier:tier2}],scenario,investment:{...investment,priority},locked:[],minimumLocks:{}});
   function oracle(req){
-    const baseline=req.weapons.map(w=>opt.makeOptimizerObjective(w.weapon,get(w.weapon,floors),req.investment.priority));
+    const baseline=req.weapons.map(w=>opt.makeOptimizerObjective(w.weapon,get(w.weapon,{str:99,dex:99,int:99,fai:99,arc:99}),req.investment.priority));
     const tiers=[...new Set(req.weapons.map(w=>w.tier))].sort((a,b)=>a-b);
     let best,paid=Infinity;const stats={...floors};
     const visit=(i,left)=>{
       if(i===5){
         if(req.locked.some(a=>stats[a]!==floors[a])||calc.allAttributes.some(a=>stats[a]<(req.minimumLocks[a]??0)))return;
         const results=req.weapons.map(w=>get(w.weapon,stats));if(results.some(r=>r.ineffectiveAttributes.length))return;
-        const values=results.map((r,i)=>baseline[i].score(opt.optimizerMetrics(req.weapons[i].weapon,r)));
-        const scores=tiers.map(t=>{const arr=values.filter((_,i)=>req.weapons[i].tier===t);return arr.reduce((n,v)=>n+v,0)/arr.length;});
+        const values=results.map((r,i)=>Math.max(0,100+baseline[i].score(opt.optimizerMetrics(req.weapons[i].weapon,r))));
+        const scores=tiers.flatMap(t=>{const arr=values.filter((_,i)=>req.weapons[i].tier===t);return [Math.min(...arr),arr.some(v=>v===0)?0:Math.pow(arr.reduce((n,v)=>n*v,1),1/arr.length)];});
         const used=investment.budget-left,cmp=best?search.compareBuildScores(scores,best):1;
         if(cmp>0||cmp===0&&used<paid){best=scores;paid=used;}return;
       }
@@ -692,9 +692,12 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
     const req=request(w1,w2,tier,priority),expected=oracle(req),snapshot=structuredClone(req);
     const result=multi.optimizeMultiWeaponBuild(req);
     assert.deepEqual(req,snapshot);assert(inv.validOptimizerAllocation(result.stats,req.investment));
-    assert.equal(search.compareBuildScores(result.tiers.map(t=>t.gain),expected.best),0);
+    assert.equal(search.compareBuildScores(result.tiers.flatMap(t=>[t.score,t.balance]),expected.best),0);
     assert.equal(result.paidPoints,expected.paid);assert.equal(result.weapons.length,2);
-    assert.equal(result.method,w1===nonlinear?'exhaustive search':'dynamic programming');
+    const reapplied=multi.optimizeMultiWeaponBuild({...req,scenario:{...req.scenario,attributes:result.stats,investedAttributes:result.stats}});
+    assert.deepEqual(reapplied.stats,result.stats);
+    assert.equal(search.compareBuildScores(reapplied.tiers.flatMap(t=>[t.score,t.balance]),result.tiers.flatMap(t=>[t.score,t.balance])),0);
+    assert.equal(result.method,w1===nonlinear?'exhaustive search':tier===1?'bounded balance search':'dynamic programming');
   }
   const balanced=multi.optimizeMultiWeaponBuild(request(capA,capB));
   assert.equal(balanced.stats.str,floors.str+2);assert.equal(balanced.stats.dex,floors.dex+2);assert.equal(balanced.paidPoints,4);
@@ -779,7 +782,7 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   assert.deepEqual(req,before);assert.equal(rows.length,16);assert(rows.some(r=>r.best));
   const own=rows.find(r=>r.id==='hero').result,ordinary=multi.optimizeMultiWeaponBuild(req);
   assert.deepEqual(own,ordinary);
-  for(const row of rows){if(!row.result)continue;const config=inv.normalizeInvestment({...investment,startingClass:row.id});assert(inv.validOptimizerAllocation(row.result.stats,config));assert.deepEqual(row.result.weapons.map(w=>w.current),ordinary.weapons.map(w=>w.current));assert.equal(row.result.budget,4);assert.equal(row.best,search.compareBuildScores(row.result.tiers.map(t=>t.gain),rows[0].result.tiers.map(t=>t.gain))===0);}
+  for(const row of rows){if(!row.result)continue;const config=inv.normalizeInvestment({...investment,startingClass:row.id});assert(inv.validOptimizerAllocation(row.result.stats,config));assert.deepEqual(row.result.weapons.map(w=>w.current),ordinary.weapons.map(w=>w.current));assert.equal(row.result.budget,4);assert.equal(row.best,search.compareBuildScores(row.result.tiers.flatMap(t=>[t.score,t.balance]),rows[0].result.tiers.flatMap(t=>[t.score,t.balance]))===0);}
   const automatic=inv.normalizeInvestment({...investment,levelBudget:{level:15,vigor:15,mind:10,endurance:12}});
   const autoReq={...req,investment:automatic};
   for(const row of multi.compareBuildStartingClasses(autoReq)){const config=inv.normalizeInvestment({...automatic,startingClass:row.id});if(row.result){assert.equal(row.result.budget,config.budget);assert(inv.validOptimizerAllocation(row.result.stats,config));}else assert(row.reason);}
@@ -949,4 +952,22 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   assert(ui.includes('onClick={()=>onPin(optimizerSelected)}'));
   assert(!ui.includes('Search matching weapons'));assert(!ui.includes('tab === "optimizer" && needle ? allFilteredRows'));
   console.log('PASS: independent single-weapon catalog search, exact affinity, retained selection, search cap and missing-weapon guard.');
+}
+
+
+// Fixed-reference max-min shared build: the exact Reforged screenshot pair,
+// using the published reinforcement and correction curves at +25.
+{
+  const balance=load('src/calculator/balancedBuildSearch.ts');
+  const curve=(n,stages)=>{for(let i=1;i<stages.length;i++){const [x,y,p]=stages[i-1],[xx,yy]=stages[i];if(n<=xx){const q=(n-x)/(xx-x);return y+(yy-y)*(p>0?q**p:p<0?1-(1-q)**(-p):q);}}return 1;};
+  const g=[[0,0,.8],[30,.35,-.9],[50,.6,-1.3],[80,.85,-1],[99,1,1]],c=[[0,0,1.3],[30,.55,-.9],[50,.85,-2.6],[80,.975,-1],[97.5,1,1]];
+  const raw=s=>[82*1.9000002*(1+2.3*1.2*curve(s.str,g)+.46*.65*curve(s.dex,g)),100*(1+1.42*curve(s.str,c)+1.42*curve(s.fai,c))];
+  const maximums={str:99,dex:99,int:99,fai:99,arc:99},maximum=raw(maximums);
+  const minimums={str:27,dex:15,int:14,fai:20,arc:10},extra=75;
+  const evaluate=s=>raw(s).map((x,i)=>100*x/maximum[i]);
+  const groups=[[0,1]],expected={str:85,dex:15,int:14,fai:37,arc:10};
+  const solve=current=>balance.searchBalancedBuild({minimums,maximums,current,extra,additive:true,active:['str','dex','fai'],evaluate,groups});
+  for(const current of [{str:72,dex:15,int:14,fai:50,arc:10},{str:92,dex:15,int:14,fai:30,arc:10},expected])assert.deepEqual(solve(current).stats,expected);
+  assert(Math.abs(raw(expected)[0]-547.6453)<.001);assert(Math.abs(raw(expected)[1]-331.2554)<.001);
+  console.log('PASS: stable max-min compromise for screenshot scaling curves, repeated application and fixed references.');
 }

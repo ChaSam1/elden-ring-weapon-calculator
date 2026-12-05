@@ -6,7 +6,8 @@ import { attackOptions } from "./weaponBatch.ts";
 import { makeOptimizerObjective, optimizerMetrics, type OptimizerContext, type OptimizerMetrics } from "./attributeOptimizer.ts";
 import { availablePriority, type InvestmentPriority } from "./jointInvestment.ts";
 import { startingClasses } from "./startingClasses.ts";
-import { allocationTotal, compareBuildScores, searchSharedBuild } from "./sharedBuildSearch.ts";
+import { allocationTotal, compareBuildScores } from "./sharedBuildSearch.ts";
+import { buildBalanceScores, searchBalancedBuild } from "./balancedBuildSearch.ts";
 
 export const MAX_BUILD_WEAPONS=6;
 export interface BuildWeapon { id:string; weapon:Weapon; tier:number; }
@@ -15,11 +16,11 @@ export interface MultiWeaponRequest extends OptimizerContext {
   locked:Attribute[];
   minimumLocks:Partial<Attributes>;
 }
-export interface BuildWeaponResult { id:string; name:string; tier:number; upgrade:number; priority:InvestmentPriority; current:OptimizerMetrics; optimal:OptimizerMetrics; gain:number; }
+export interface BuildWeaponResult { id:string; name:string; tier:number; upgrade:number; priority:InvestmentPriority; current:OptimizerMetrics; optimal:OptimizerMetrics; gain:number; currentPerformance:number; performance:number; }
 export interface MultiWeaponResult {
   stats:Attributes; minimums:Attributes; paidPoints:number; budget:number;
-  tiers:{tier:number; gain:number}[]; weapons:BuildWeaponResult[];
-  checked:number; method:"dynamic programming"|"exhaustive search";
+  tiers:{tier:number; gain:number; score:number; balance:number}[]; weapons:BuildWeaponResult[];
+  checked:number; method:"dynamic programming"|"exhaustive search"|"bounded balance search";
 }
 export type MultiWeaponResponse={kind:"progress";checked:number}|{kind:"result";result:MultiWeaponResult}|{kind:"error";message:string};
 
@@ -50,8 +51,12 @@ function optimizeBuild(request:MultiWeaponRequest,progress:(checked:number)=>voi
   const prepared=weapons.map(entry=>{
     const options=attackOptions(entry.weapon,scenario);
     const evaluate=(attributes:Attributes)=>getWeaponAttack({...options,attributes,investedAttributes:attributes,skipScalingEfficiency:true});
-    const objective=makeOptimizerObjective(entry.weapon,evaluate(current),priority);
-    return {...entry,options,evaluate,objective};
+    // Current stats are for display only. Fixed all-99 references are independent
+    // of allocation, class, budget and locks; applying a result cannot reweight it.
+    const objective=makeOptimizerObjective(entry.weapon,evaluate({str:99,dex:99,int:99,fai:99,arc:99}),priority);
+    const display=makeOptimizerObjective(entry.weapon,evaluate(current),priority);
+    const performance=(metrics:OptimizerMetrics)=>100+objective.score(metrics);
+    return {...entry,options,evaluate,objective,display,performance};
   });
   for(const a of allAttributes){
     const v=minimumLocks[a];
@@ -65,7 +70,7 @@ function optimizeBuild(request:MultiWeaponRequest,progress:(checked:number)=>voi
   const extra=budget+allocationTotal(floors)-allocationTotal(minimums);
   if(extra<0)throw new InfeasibleBuildClassError("Not enough paid points to satisfy every weapon requirement and lock.");
   const tiers=[...new Set(weapons.map(w=>w.tier))].sort((a,b)=>a-b);
-  const counts=tiers.map(t=>weapons.filter(w=>w.tier===t).length);
+  const groups=tiers.map(t=>weapons.flatMap((w,i)=>w.tier===t?[i]:[]));
   const relevant=prepared.map(w=>{
     const r=w.evaluate(minimums);
     if(r.ineffectiveAttributes.length)throw new InfeasibleBuildClassError(`Cannot satisfy requirements for ${w.weapon.name}.`);
@@ -73,24 +78,25 @@ function optimizeBuild(request:MultiWeaponRequest,progress:(checked:number)=>voi
   });
   const additive=prepared.every((w,i)=>relevant[i].every(t=>!Object.keys(w.weapon.attackElementInfluence?.[t]??{}).length));
   const active=allAttributes.filter(a=>maximums[a]>minimums[a]&&prepared.some((w,i)=>relevant[i].some(t=>!!w.weapon.attackElementCorrect[t]?.[a])));
-  const evaluate=(stats:Attributes)=>{
-    const scores=tiers.map(()=>0);
-    for(const w of prepared){const r=w.evaluate(stats);if(r.ineffectiveAttributes.length)throw Error("Shared allocation failed a weapon requirement.");const i=tiers.indexOf(w.tier);scores[i]+=w.objective.score(optimizerMetrics(w.weapon,r))/counts[i];}
-    return scores;
-  };
-  const search=searchSharedBuild({minimums,maximums,current,extra,additive,active,evaluate,progress});
+  const evaluate=(stats:Attributes)=>prepared.map(w=>{
+    const r=w.evaluate(stats);
+    if(r.ineffectiveAttributes.length)throw Error("Shared allocation failed a weapon requirement.");
+    return w.performance(optimizerMetrics(w.weapon,r));
+  });
+  const currentScores=buildBalanceScores(prepared.map(w=>w.performance(w.display.current)),groups);
+  const search=searchBalancedBuild({minimums,maximums,current,extra,additive,active,evaluate,groups,progress});
   if(!validOptimizerAllocation(search.stats,investment)||allAttributes.some(a=>search.stats[a]<minimums[a]||search.stats[a]>maximums[a]))throw Error("Invalid shared allocation; nothing applied.");
-  return {...search,minimums,paidPoints:allocationTotal(search.stats)-allocationTotal(floors),budget,tiers:tiers.map((tier,i)=>({tier,gain:search.scores[i]})),weapons:prepared.map(w=>{
+  return {...search,minimums,paidPoints:allocationTotal(search.stats)-allocationTotal(floors),budget,tiers:tiers.map((tier,i)=>({tier,score:search.scores[2*i],balance:search.scores[2*i+1],gain:100*(search.scores[2*i+1]-currentScores[2*i+1])/Math.max(1,currentScores[2*i+1])})),weapons:prepared.map(w=>{
     const optimal=optimizerMetrics(w.weapon,w.evaluate(search.stats));
-    return {id:w.id,name:w.weapon.name,tier:w.tier,upgrade:w.options.upgradeLevel,priority:w.objective.priority,current:w.objective.current,optimal,gain:w.objective.score(optimal)};
+    return {id:w.id,name:w.weapon.name,tier:w.tier,upgrade:w.options.upgradeLevel,priority:w.objective.priority,current:w.display.current,optimal,gain:w.display.score(optimal),currentPerformance:w.performance(w.display.current),performance:w.performance(optimal)};
   })};
 }
 
 export interface BuildClassRow { id:string; label:string; best:boolean; result?:MultiWeaponResult; reason?:string; }
 export interface BuildClassProgress { completed:number; total:number; label:string; checked:number; }
 export type BuildClassResponse={kind:"progress";progress:BuildClassProgress}|{kind:"result";rows:BuildClassRow[]}|{kind:"error";message:string};
-const tierScores=(result:MultiWeaponResult)=>result.tiers.map(t=>t.gain);
-// All candidates keep the ORIGINAL current stats and percentage reference.
+const tierScores=(result:MultiWeaponResult)=>result.tiers.flatMap(t=>[t.score,t.balance]);
+// All candidates share fixed all-99 references; current stats are display/lock inputs.
 // In automatic mode only the class-derived budget and protected floors change.
 export function compareBuildStartingClasses(request:MultiWeaponRequest,report:(p:BuildClassProgress)=>void=()=>undefined):BuildClassRow[] {
   if(!request.investment.levelBudget&&!validOptimizerAllocation(request.scenario.attributes,request.investment))throw Error("Enable the budget and correct the current allocation first.");

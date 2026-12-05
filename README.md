@@ -43,9 +43,10 @@ ManDude's calculator rather than the Reforged mod itself.
 
 - Optimize a single weapon or a shared build of two to six exact weapon and
   affinity variants with one offensive attribute distribution.
-- Assign weapon priority tiers: equal-tier weapons share an average of
-  relative objective gains; higher tiers are optimized first and lower
-  tiers break ties only.
+- Assign weapon priority tiers: equal-tier weapons maximize the weakest
+  percentage of fixed all-99 objective potential, then the geometric mean.
+  Applying a result does not change those references. Higher tiers are
+  optimized first; lower tiers break ties only.
 - Choose AR, spell scaling or Equal priority according to available channels.
   Compare all 16 starting classes without automatically switching classes.
 - Use a manual offensive budget or derive it from Rune Level and minimum

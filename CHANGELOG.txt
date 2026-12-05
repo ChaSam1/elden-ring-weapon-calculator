@@ -28,6 +28,21 @@ DECEMBER 1, 2026 — MULTI-WEAPON OPTIMIZATION AND BUILD SYNERGY
 ========================================================================
 Regulation: Reforged v2.3.10.1 (unchanged supported mod version).
 
+December 5, 2026 — stable shared-build balance
+- Fix repeated shared optimization reweighting its objectives against newly
+  applied stats. Normalize selected AR and casting channels to fixed all-99
+  references instead; current stats remain for comparisons and exact locks.
+- For each tier maximize the weakest weapon's normalized output, then the
+  geometric mean. Strict higher tiers still take precedence. This replaces
+  the old current-relative arithmetic-mean ranking.
+- Retain exact DP for singleton tiers; equal-tier additive builds use a
+  cancellable branch-and-bound search with per-weapon optimistic bounds.
+  Nonlinear builds retain exhaustive evaluation. Preserve requirements,
+  budgets, minimum-cost ties, class comparisons and manual application.
+- Display fixed-potential percentages and tier min/mean in shared results and
+  class comparison. Update tutorial, README and regression coverage.
+  No regulation regeneration required. Full local validation required.
+
 December 2, 2026 — single-weapon optimizer catalog independence
 - Search the complete decoded catalog in Optimize attributes, independent
   of weapon, category, affinity, DLC, Effective only and numeric table
