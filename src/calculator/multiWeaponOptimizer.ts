@@ -8,6 +8,7 @@ import { availablePriority, type InvestmentPriority } from "./jointInvestment.ts
 import { startingClasses } from "./startingClasses.ts";
 import { allocationTotal, compareBuildScores } from "./sharedBuildSearch.ts";
 import { buildBalanceScores, searchBalancedBuild } from "./balancedBuildSearch.ts";
+import { sharedWeaponChannels, sharedWeaponPriority, groupSharedObjectives } from "./sharedBuildPriority.ts";
 
 export const MAX_BUILD_WEAPONS=6;
 export interface BuildWeapon { id:string; weapon:Weapon; tier:number; }
@@ -19,15 +20,15 @@ export interface MultiWeaponRequest extends OptimizerContext {
 export interface BuildWeaponResult { id:string; name:string; tier:number; upgrade:number; priority:InvestmentPriority; current:OptimizerMetrics; optimal:OptimizerMetrics; gain:number; currentPerformance:number; performance:number; }
 export interface MultiWeaponResult {
   stats:Attributes; minimums:Attributes; paidPoints:number; budget:number;
-  tiers:{tier:number; gain:number; score:number; balance:number}[]; weapons:BuildWeaponResult[];
+  tiers:{tier:number; channel:InvestmentPriority; gain:number; score:number; balance:number}[]; weapons:BuildWeaponResult[];
   checked:number; method:"dynamic programming"|"exhaustive search"|"bounded balance search";
 }
 export type MultiWeaponResponse={kind:"progress";checked:number}|{kind:"result";result:MultiWeaponResult}|{kind:"error";message:string};
 
 // Availability is based on the selected variants, not the main table filters.
 export function buildPriorityAvailability(weapons:readonly BuildWeapon[],scenario:OptimizerContext["scenario"]) {
-  const ar=weapons.some(({weapon})=>allDamageTypes.some(t=>(weapon.attack[attackOptions(weapon,scenario).upgradeLevel][t]??0)>0));
-  const spell=weapons.some(({weapon})=>!!(weapon.sorceryTool||weapon.incantationTool));
+  const channels=weapons.map(({weapon})=>sharedWeaponChannels(weapon,attackOptions(weapon,scenario).upgradeLevel));
+  const ar=channels.some(c=>c.ar),spell=channels.some(c=>c.spell);
   return {ar,spell};
 }
 export function effectiveBuildPriority(request:MultiWeaponRequest):InvestmentPriority {
@@ -53,8 +54,11 @@ function optimizeBuild(request:MultiWeaponRequest,progress:(checked:number)=>voi
     const evaluate=(attributes:Attributes)=>getWeaponAttack({...options,attributes,investedAttributes:attributes,skipScalingEfficiency:true});
     // Current stats are for display only. Fixed all-99 references are independent
     // of allocation, class, budget and locks; applying a result cannot reweight it.
-    const objective=makeOptimizerObjective(entry.weapon,evaluate({str:99,dex:99,int:99,fai:99,arc:99}),priority);
-    const display=makeOptimizerObjective(entry.weapon,evaluate(current),priority);
+    const channels=sharedWeaponChannels(entry.weapon,options.upgradeLevel);
+    if(!channels.ar&&!channels.spell)throw Error(`${entry.weapon.name}: no applicable shared-build objective.`);
+    const selectedPriority=sharedWeaponPriority(channels,priority);
+    const objective=makeOptimizerObjective(entry.weapon,evaluate({str:99,dex:99,int:99,fai:99,arc:99}),selectedPriority);
+    const display=makeOptimizerObjective(entry.weapon,evaluate(current),selectedPriority);
     const performance=(metrics:OptimizerMetrics)=>100+objective.score(metrics);
     return {...entry,options,evaluate,objective,display,performance};
   });
@@ -69,8 +73,8 @@ function optimizeBuild(request:MultiWeaponRequest,progress:(checked:number)=>voi
   }
   const extra=budget+allocationTotal(floors)-allocationTotal(minimums);
   if(extra<0)throw new InfeasibleBuildClassError("Not enough paid points to satisfy every weapon requirement and lock.");
-  const tiers=[...new Set(weapons.map(w=>w.tier))].sort((a,b)=>a-b);
-  const groups=tiers.map(t=>weapons.flatMap((w,i)=>w.tier===t?[i]:[]));
+  const plan=groupSharedObjectives(prepared.map(w=>({tier:w.tier,priority:w.objective.priority})),priority);
+  const groups=plan.map(g=>g.indices);
   const relevant=prepared.map(w=>{
     const r=w.evaluate(minimums);
     if(r.ineffectiveAttributes.length)throw new InfeasibleBuildClassError(`Cannot satisfy requirements for ${w.weapon.name}.`);
@@ -86,7 +90,7 @@ function optimizeBuild(request:MultiWeaponRequest,progress:(checked:number)=>voi
   const currentScores=buildBalanceScores(prepared.map(w=>w.performance(w.display.current)),groups);
   const search=searchBalancedBuild({minimums,maximums,current,extra,additive,active,evaluate,groups,progress});
   if(!validOptimizerAllocation(search.stats,investment)||allAttributes.some(a=>search.stats[a]<minimums[a]||search.stats[a]>maximums[a]))throw Error("Invalid shared allocation; nothing applied.");
-  return {...search,minimums,paidPoints:allocationTotal(search.stats)-allocationTotal(floors),budget,tiers:tiers.map((tier,i)=>({tier,score:search.scores[2*i],balance:search.scores[2*i+1],gain:100*(search.scores[2*i+1]-currentScores[2*i+1])/Math.max(1,currentScores[2*i+1])})),weapons:prepared.map(w=>{
+  return {...search,minimums,paidPoints:allocationTotal(search.stats)-allocationTotal(floors),budget,tiers:plan.map(({tier,channel},i)=>({tier,channel,score:search.scores[2*i],balance:search.scores[2*i+1],gain:100*(search.scores[2*i+1]-currentScores[2*i+1])/Math.max(1,currentScores[2*i+1])})),weapons:prepared.map(w=>{
     const optimal=optimizerMetrics(w.weapon,w.evaluate(search.stats));
     return {id:w.id,name:w.weapon.name,tier:w.tier,upgrade:w.options.upgradeLevel,priority:w.objective.priority,current:w.display.current,optimal,gain:w.display.score(optimal),currentPerformance:w.performance(w.display.current),performance:w.performance(optimal)};
   })};

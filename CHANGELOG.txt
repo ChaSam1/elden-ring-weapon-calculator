@@ -28,6 +28,19 @@ DECEMBER 1, 2026 — MULTI-WEAPON OPTIMIZATION AND BUILD SYNERGY
 ========================================================================
 Regulation: Reforged v2.3.10.1 (unchanged supported mod version).
 
+December 9, 2026 — shared-build channel priority correction
+- Fix AR/Spell/Equal producing identical mixed-arsenal objectives because
+  unsupported channels fell back at equal importance. Within each weapon
+  tier, AR or Spell first optimizes its preferred channel group, then the
+  other group on ties; Equal retains joint max-min/geometric-mean balance.
+- Dedicated seals, staves and dual catalysts use casting only in shared
+  objectives, not incidental melee AR. Weapon catalysts retain both channels
+  in Equal and the requested channel otherwise. Disable unavailable modes.
+- Preserve strict weapon tiers, fixed all-99 references, requirements, locks,
+  budgets, minimum-cost ties and class comparisons. Show channel-group
+  scores and actual per-weapon objectives. No database regeneration or
+  single-weapon objective change. Update README, tutorial and regression tests.
+
 December 5, 2026 — stable shared-build balance
 - Fix repeated shared optimization reweighting its objectives against newly
   applied stats. Normalize selected AR and casting channels to fixed all-99

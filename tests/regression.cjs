@@ -673,20 +673,27 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
   const get=(w,stats)=>calc.default({...batch.attackOptions(w,scenario),attributes:stats,investedAttributes:stats,skipScalingEfficiency:true});
   const request=(w1,w2,tier2=1,priority='ar')=>({weapons:[{id:'a',weapon:w1,tier:1},{id:'b',weapon:w2,tier:tier2}],scenario,investment:{...investment,priority},locked:[],minimumLocks:{}});
   function oracle(req){
-    const baseline=req.weapons.map(w=>opt.makeOptimizerObjective(w.weapon,get(w.weapon,{str:99,dex:99,int:99,fai:99,arc:99}),req.investment.priority));
+    const reference={str:99,dex:99,int:99,fai:99,arc:99};
+    // Independent channel selection and grouping for the exhaustive oracle.
+    const channels=req.weapons.map(({weapon})=>({ar:![57,59,61].includes(weapon.weaponType)&&calc.allDamageTypes.some(t=>(get(weapon,reference).baseAttackPower[t]??0)>0),spell:!!(weapon.sorceryTool||weapon.incantationTool)}));
+    const requested=req.investment.priority;
+    const mode=(requested==='ar'&&!channels.some(c=>c.ar)||requested==='spell'&&!channels.some(c=>c.spell))?'equal':requested;
+    const modes=channels.map(c=>c.ar&&c.spell?mode:c.ar?'ar':'spell');
+    const baseline=req.weapons.map((w,i)=>opt.makeOptimizerObjective(w.weapon,get(w.weapon,reference),modes[i]));
     const tiers=[...new Set(req.weapons.map(w=>w.tier))].sort((a,b)=>a-b);
+    const groups=tiers.flatMap(t=>(mode==='equal'?['equal']:[mode,mode==='ar'?'spell':'ar']).map(channel=>req.weapons.flatMap((w,i)=>w.tier===t&&(mode==='equal'||modes[i]===channel)?[i]:[])).filter(g=>g.length));
     let best,paid=Infinity;const stats={...floors};
     const visit=(i,left)=>{
       if(i===5){
         if(req.locked.some(a=>stats[a]!==floors[a])||calc.allAttributes.some(a=>stats[a]<(req.minimumLocks[a]??0)))return;
         const results=req.weapons.map(w=>get(w.weapon,stats));if(results.some(r=>r.ineffectiveAttributes.length))return;
         const values=results.map((r,i)=>Math.max(0,100+baseline[i].score(opt.optimizerMetrics(req.weapons[i].weapon,r))));
-        const scores=tiers.flatMap(t=>{const arr=values.filter((_,i)=>req.weapons[i].tier===t);return [Math.min(...arr),arr.some(v=>v===0)?0:Math.pow(arr.reduce((n,v)=>n*v,1),1/arr.length)];});
+        const scores=groups.flatMap(g=>{const arr=g.map(i=>values[i]);return [Math.min(...arr),arr.some(v=>v===0)?0:Math.pow(arr.reduce((n,v)=>n*v,1),1/arr.length)];});
         const used=investment.budget-left,cmp=best?search.compareBuildScores(scores,best):1;
         if(cmp>0||cmp===0&&used<paid){best=scores;paid=used;}return;
       }
       const k=calc.allAttributes[i];for(let n=0;n<=left;n++){stats[k]=floors[k]+n;visit(i+1,left-n);}
-    };visit(0,investment.budget);return {best,paid};
+    };visit(0,investment.budget);return {best,paid,groups};
   }
   for(const [w1,w2] of [[a,b],[capA,capB],[nonlinear,b],[hybridWeapon,b]])for(const tier of [1,2])for(const priority of ['ar','spell','equal']){
     const req=request(w1,w2,tier,priority),expected=oracle(req),snapshot=structuredClone(req);
@@ -697,8 +704,56 @@ console.log('PASS: 16 starting classes, class and rune floors, paid budget, shar
     const reapplied=multi.optimizeMultiWeaponBuild({...req,scenario:{...req.scenario,attributes:result.stats,investedAttributes:result.stats}});
     assert.deepEqual(reapplied.stats,result.stats);
     assert.equal(search.compareBuildScores(reapplied.tiers.flatMap(t=>[t.score,t.balance]),result.tiers.flatMap(t=>[t.score,t.balance])),0);
-    assert.equal(result.method,w1===nonlinear?'exhaustive search':tier===1?'bounded balance search':'dynamic programming');
+    assert.equal(result.method,w1===nonlinear?'exhaustive search':expected.groups.some(g=>g.length>1)?'bounded balance search':'dynamic programming');
   }
+  // Dedicated catalysts have incidental AR, but only casting participates.
+  const {WeaponType}=load('src/calculator/weaponTypes.ts');
+  const seal={...b,name:'Test seal',weaponType:WeaponType.SACRED_SEAL,incantationTool:true,attack:[{[phys]:100}],attributeScaling:[{str:1,dex:1}],attackElementCorrect:{[phys]:{str:true},[holy]:{dex:true}},calcCorrectGraphs:{...b.calcCorrectGraphs,[holy]:flatLinear.map(v=>Math.max(0,v-flatLinear[floors.dex]))}};
+  const mixedSword=sword('Mixed sword','str',flatLinear.map(v=>Math.max(0,v-flatLinear[floors.str])));
+  const mixed={};
+  for(const priority of ['ar','spell','equal']){
+    const req=request(mixedSword,seal,1,priority),r=multi.optimizeMultiWeaponBuild(req),expected=oracle(req);
+    assert.equal(search.compareBuildScores(r.tiers.flatMap(t=>[t.score,t.balance]),expected.best),0);
+    assert.equal(r.weapons[1].priority,'spell');
+    assert.deepEqual(multi.optimizeMultiWeaponBuild({...req,scenario:{...scenario,attributes:r.stats}}).stats,r.stats);
+    mixed[priority]=r;
+  }
+  assert.equal(mixed.ar.stats.str,floors.str+6);
+  assert.equal(mixed.spell.stats.dex,floors.dex+6);
+  assert(mixed.equal.stats.str>floors.str&&mixed.equal.stats.dex>floors.dex);
+  assert(mixed.ar.weapons[0].optimal.ar>mixed.equal.weapons[0].optimal.ar);
+  assert(mixed.spell.weapons[1].optimal.incantation>mixed.equal.weapons[1].optimal.incantation);
+  assert.deepEqual(mixed.ar.tiers.map(t=>t.channel),['ar','spell']);
+  assert.deepEqual(mixed.spell.tiers.map(t=>t.channel),['spell','ar']);
+  assert.deepEqual(mixed.equal.tiers.map(t=>t.channel),['equal']);
+  assert.deepEqual(multi.buildPriorityAvailability([{id:'s',weapon:seal,tier:1}],scenario),{ar:false,spell:true});
+  assert.equal(multi.optimizeMultiWeaponBuild(request(mixedSword,seal,2,'spell')).stats.str,floors.str+6);
+  for(const type of [WeaponType.GLINTSTONE_STAFF,WeaponType.DUAL_CATALYST]){
+    const tool={...seal,weaponType:type};
+    assert.deepEqual(multi.buildPriorityAvailability([{id:'s',weapon:tool,tier:1}],scenario),{ar:false,spell:true});
+  }
+  console.log('PASS: shared channel priority, dedicated casting, Equal balance, strict tiers and stable reapplication.');
+  // Published Frenzied Gracebound Cane Sword and Frenzied Flame Seal curves.
+  // Same all-99 references and legal floors as the reported RL200 Guide build.
+  const priorityPlan=load('src/calculator/sharedBuildPriority.ts');
+  const balanceSearch=load('src/calculator/balancedBuildSearch.ts');
+  const frCurve=(n,first)=>{const stages=[[0,0,first],[30,.775,-2.7],[50,.98,-2.6],[80,.99,-1],[99,1,1]];for(let i=1;i<stages.length;i++){const [x,y,p]=stages[i-1],[xx,yy]=stages[i];if(n<=xx){const q=(n-x)/(xx-x);return y+(yy-y)*(p>0?q**p:1-(1-q)**(-p));}}return 1;};
+  const frRaw=({str,dex,int,fai})=>[69*.6249999*(1+.625*(frCurve(str,1.5)+frCurve(dex,1.5)))+69*1.2499999*(1+.625*(frCurve(str,1.5)+frCurve(dex,1.5)+frCurve(int,1.5)+frCurve(fai,1.5))),100*(1+.575*(frCurve(str,1.6)+frCurve(dex,1.6)+frCurve(int,1.6))+1.175*frCurve(fai,1.6))];
+  const frMin={str:15,dex:15,int:15,fai:30,arc:10},frMax={str:99,dex:99,int:99,fai:99,arc:99},frCurrent={str:41,dex:42,int:39,fai:39,arc:10};
+  const frRefs=frRaw(frMax),frEval=stats=>frRaw(stats).map((v,i)=>100*v/frRefs[i]);
+  for(const mode of ['ar','spell','equal']){
+    const groups=priorityPlan.groupSharedObjectives([{tier:1,priority:'ar'},{tier:1,priority:'spell'}],mode).map(g=>g.indices);
+    const opts={minimums:frMin,maximums:frMax,current:frCurrent,extra:86,additive:true,active:['str','dex','int','fai'],evaluate:frEval,groups};
+    const r=balanceSearch.searchBalancedBuild(opts);
+    const oracle=balanceSearch.searchBalancedBuild({...opts,additive:false});
+    assert.equal(search.compareBuildScores(r.scores,oracle.scores),0);
+    assert.deepEqual(balanceSearch.searchBalancedBuild({...opts,current:r.stats}).stats,r.stats);
+    const [ar,spell]=frRaw(r.stats);
+    assert(Math.abs(ar-(mode==='ar'?385.8002135:384.8160704))<.00001);
+    assert(Math.abs(spell-(mode==='ar'?374.7008385:376.2781354))<.00001);
+  }
+  console.log('PASS: reported Frenzied sword/seal curves, all three modes and exhaustive allocation comparison.');
+
   const balanced=multi.optimizeMultiWeaponBuild(request(capA,capB));
   assert.equal(balanced.stats.str,floors.str+2);assert.equal(balanced.stats.dex,floors.dex+2);assert.equal(balanced.paidPoints,4);
   const ranked=multi.optimizeMultiWeaponBuild(request(a,b,2));assert.equal(ranked.stats.str,floors.str+6);assert.equal(ranked.stats.dex,floors.dex);

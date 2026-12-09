@@ -48,6 +48,10 @@ ManDude's calculator rather than the Reforged mod itself.
   Applying a result does not change those references. Higher tiers are
   optimized first; lower tiers break ties only.
 - Choose AR, spell scaling or Equal priority according to available channels.
+  In shared builds, AR and Spell prioritize the requested channel group
+  within each weapon tier; other weapons are tie-breakers within that tier.
+  Equal balances all weapons together. Dedicated casting tools use casting
+  only; weapon catalysts use the requested channel or both in Equal.
   Compare all 16 starting classes without automatically switching classes.
 - Use a manual offensive budget or derive it from Rune Level and minimum
   Vigor, Mind and Endurance targets. Respect Grafted Rune bonuses, weapon
