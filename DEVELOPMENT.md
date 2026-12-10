@@ -1,4 +1,4 @@
-# ERR weapon calculator — development guide
+# ERR weapon calculator - development guide
 
 This fork supports only ELDEN RING Reforged. It is a weapon calculator, not a character build planner. Vanilla, Convergence and Clever’s databases are no longer distributed or selectable. Preserve the original calculator's license and attribution. The Reforged data version at the time of this guide is v2.3.10.1; check the regulation registry and package scripts when updating it. Older saved configurations for other regulations retain attributes and display settings but reset affinity and weapon selections to safe Reforged defaults.
 
