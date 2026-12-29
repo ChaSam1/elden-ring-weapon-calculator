@@ -30,7 +30,7 @@ scope.onmessage = ({ data }) => {
     if (active !== id) return;
     try {
       const start = performance.now();
-      const end = Math.min(indices.length, results.length + 64);
+      const end = Math.min(indices.length, results.length + 256);
       for (let i = results.length; i < end; i++)
         results.push(calculateCoreAttack(weapons[indices[i]], scenario));
       computeMs += performance.now() - start;
