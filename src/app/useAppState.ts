@@ -81,12 +81,12 @@ const defaultAppState: AppState = {
   weaponTypes: [WeaponType.AXE],
   affinityIds: [0, -1], // Standard and Special
   includeDLC: true,
-  includeArcaneBonus: false,
+  includeArcaneBonus: true,
   effectiveOnly: false,
   splitDamage: true,
   showBaseDamage: false,
   groupWeaponTypes: false,
-  numericalScaling: false,
+  numericalScaling: true,
   showScalingAsPercent: false,
   sortBy: "totalAttack",
   reverse: false,
@@ -112,9 +112,17 @@ function getInitialAppState() {
         ...appState,
         attributeInvestment: normalizePlayerInvestment(undefined),
         ...shared,
+        includeArcaneBonus: true,
+        numericalScaling: true,
+        showScalingAsPercent: false,
         attributes: { ...appState.attributes, ...shared.attributes },
       }
-    : appState;
+    : {
+        ...appState,
+        includeArcaneBonus: true,
+        numericalScaling: true,
+        showScalingAsPercent: false,
+      };
 }
 
 function onAppStateChanged(appState: AppState) {

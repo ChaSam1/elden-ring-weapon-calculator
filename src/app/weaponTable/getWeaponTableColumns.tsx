@@ -839,10 +839,5 @@ export default function getWeaponTableColumns({
         ...allAttackPowerTypes.map((damageType) => cutRateColumns[damageType]),
       ],
     },
-    {
-      key: "nameEnd",
-      sx: { flex: 1, minWidth: 320 },
-      columns: [nameColumn],
-    },
   ];
 }

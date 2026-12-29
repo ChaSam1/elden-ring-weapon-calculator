@@ -148,15 +148,12 @@ export default function App() {
     setAttributeInvestment,
     resetOffensiveAttributes,
     setIncludeDLC,
-    setIncludeArcaneBonus,
     setEffectiveOnly,
     setSplitDamage,
     setShowBaseDamage,
-    setShowScalingAsPercent,
     setTwoHanding,
     setUpgradeLevel,
     setGroupWeaponTypes,
-    setNumericalScaling,
     setSortBy,
     setReverse,
     setSelectedWeapons,
@@ -204,13 +201,7 @@ export default function App() {
     () => readStored<boolean>("err-control-help-v1", false) === true,
   );
   useEffect(() => saveStored("err-control-help-v1", showControlHelp), [showControlHelp]);
-  const [backgroundCalculations, setBackgroundCalculations] = useState(
-    () => readStored<boolean>("err-background-calculations-v1", false) === true,
-  );
-  useEffect(
-    () => saveStored("err-background-calculations-v1", backgroundCalculations),
-    [backgroundCalculations],
-  );
+  const backgroundCalculations = true;
   const [numericFilters, setNumericFilters] = useState<NumericFilters>(() =>
     normalizeNumericFilters(readJSON("err-numeric-filters-v1")),
   );
@@ -401,7 +392,6 @@ export default function App() {
 
   const showIncludeDLC = true;
   const includeDLCWeaponTypes = includeDLC;
-  const showIncludeArcaneBonus = true;
 
   const weaponPickerOptions = useMemo(() => {
     const dedupedWeaponsByWeaponName = [
@@ -524,8 +514,6 @@ export default function App() {
             <WeaponListSettings
               showControlHelp={showControlHelp}
               onShowControlHelpChanged={setShowControlHelp}
-              backgroundCalculations={backgroundCalculations}
-              onBackgroundCalculationsChanged={setBackgroundCalculations}
               showScalingEfficiency={showScalingEfficiency}
               showScalingTooltips={showScalingTooltips}
               onShowScalingEfficiencyChanged={setShowScalingEfficiency}
@@ -542,19 +530,12 @@ export default function App() {
               splitDamage={splitDamage}
               showBaseDamage={showBaseDamage}
               groupWeaponTypes={groupWeaponTypes}
-              numericalScaling={numericalScaling}
-              showScalingAsPercent={showScalingAsPercent}
-              includeArcaneBonus={includeArcaneBonus}
-              showIncludeArcaneBonus={showIncludeArcaneBonus}
               onAttributeChanged={setAttribute}
               onTwoHandingChanged={setTwoHanding}
               onUpgradeLevelChanged={setUpgradeLevel}
               onSplitDamageChanged={setSplitDamage}
               onShowBaseDamageChanged={setShowBaseDamage}
-              onShowScalingAsPercentChanged={setShowScalingAsPercent}
               onGroupWeaponTypesChanged={setGroupWeaponTypes}
-              onNumericalScalingChanged={setNumericalScaling}
-              onIncludeArcaneBonusChanged={setIncludeArcaneBonus}
             />
 
             {canUndoOptimization && (

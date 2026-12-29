@@ -45,7 +45,6 @@ import { createShareURL } from "../shareSettings.ts";
 
 const groupNames: Record<string, string> = {
   name: "Weapon name",
-  nameEnd: "Trailing weapon name",
   attack: "Attack power",
   spellScaling: "Spell scaling",
   statusEffects: "Status effects",
@@ -70,17 +69,7 @@ const metricNames: Record<string, string> = {
 };
 const layoutOptions = [
   ["compact", "Compact display", "Fit more statistics and rows on screen."],
-  [
-    "virtualRows",
-    "Virtualize large tables",
-    "Render only nearby rows; disable for full-page Find or printing.",
-  ],
   ["stickyName", "Freeze weapon name", "Keep the weapon name visible during horizontal scrolling."],
-  [
-    "stickyHeaders",
-    "Sticky table headers",
-    "Keep column headings visible during vertical scrolling.",
-  ],
   ["hideEmpty", "Hide empty damage columns", "Automatically hide unused damage and status types."],
   [
     "highlight",

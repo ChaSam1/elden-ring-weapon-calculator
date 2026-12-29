@@ -79,9 +79,9 @@ export function normalizeLayoutSettings(value: unknown): LayoutPreferences {
   const o = record(value) ?? {};
   return {
     compact: o.compact === true,
-    virtualRows: o.virtualRows === true,
+    virtualRows: true,
     stickyName: o.stickyName === true,
-    stickyHeaders: o.stickyHeaders === true,
+    stickyHeaders: true,
     hideEmpty: o.hideEmpty === true,
     highlight: o.highlight === true,
     order: stringList(o.order) ?? [],

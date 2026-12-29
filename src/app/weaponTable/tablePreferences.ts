@@ -32,9 +32,9 @@ export type LayoutPreferences = {
 };
 export const defaultLayout: LayoutPreferences = {
   compact: false,
-  virtualRows: false,
+  virtualRows: true,
   stickyName: false,
-  stickyHeaders: false,
+  stickyHeaders: true,
   hideEmpty: false,
   highlight: false,
   order: [],

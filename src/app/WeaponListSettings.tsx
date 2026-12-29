@@ -126,8 +126,6 @@ const BooleanInput = memo(function BooleanInput({ label, checked, onChange }: Bo
 interface Props {
   showControlHelp: boolean;
   onShowControlHelpChanged(value: boolean): void;
-  backgroundCalculations: boolean;
-  onBackgroundCalculationsChanged(value: boolean): void;
   showScalingEfficiency: boolean;
   showScalingTooltips: boolean;
   onShowScalingEfficiencyChanged(value: boolean): void;
@@ -144,19 +142,12 @@ interface Props {
   splitDamage: boolean;
   showBaseDamage: boolean;
   groupWeaponTypes: boolean;
-  numericalScaling: boolean;
-  showScalingAsPercent: boolean;
-  includeArcaneBonus: boolean;
-  showIncludeArcaneBonus: boolean;
   onAttributeChanged(attribute: Attribute, value: number): void;
   onTwoHandingChanged(twoHanding: boolean): void;
   onUpgradeLevelChanged(upgradeLevel: number): void;
   onSplitDamageChanged(splitDamage: boolean): void;
   onShowBaseDamageChanged(showBaseDamage: boolean): void;
-  onShowScalingAsPercentChanged(showScalingAsPercent: boolean): void;
   onGroupWeaponTypesChanged(groupWeaponTypes: boolean): void;
-  onNumericalScalingChanged(numericalScaling: boolean): void;
-  onIncludeArcaneBonusChanged(includeArcaneBonus: boolean): void;
 }
 
 /**
@@ -165,8 +156,6 @@ interface Props {
 function WeaponListSettings({
   showControlHelp,
   onShowControlHelpChanged,
-  backgroundCalculations,
-  onBackgroundCalculationsChanged,
   showScalingEfficiency,
   showScalingTooltips,
   onShowScalingEfficiencyChanged,
@@ -183,19 +172,12 @@ function WeaponListSettings({
   splitDamage,
   showBaseDamage,
   groupWeaponTypes,
-  numericalScaling,
-  showScalingAsPercent,
-  includeArcaneBonus,
-  showIncludeArcaneBonus,
   onAttributeChanged,
   onTwoHandingChanged,
   onUpgradeLevelChanged,
   onSplitDamageChanged,
   onShowBaseDamageChanged,
-  onShowScalingAsPercentChanged,
   onGroupWeaponTypesChanged,
-  onNumericalScalingChanged,
-  onIncludeArcaneBonusChanged,
 }: Props) {
   return (
     <Box
@@ -250,11 +232,6 @@ function WeaponListSettings({
           onChange={onGroupWeaponTypesChanged}
         />
         <BooleanInput
-          label="Numeric scaling"
-          checked={numericalScaling}
-          onChange={onNumericalScalingChanged}
-        />
-        <BooleanInput
           label="Show damage split"
           checked={splitDamage}
           onChange={onSplitDamageChanged}
@@ -265,18 +242,6 @@ function WeaponListSettings({
           onChange={onShowBaseDamageChanged}
         />
         <BooleanInput
-          label="Show scaling damage as percentage"
-          checked={showScalingAsPercent}
-          onChange={onShowScalingAsPercentChanged}
-        />
-        {showIncludeArcaneBonus && (
-          <BooleanInput
-            label="Include Arcane buildup bonus"
-            checked={includeArcaneBonus}
-            onChange={onIncludeArcaneBonusChanged}
-          />
-        )}
-        <BooleanInput
           label="Scaling efficiency colours"
           checked={showScalingEfficiency}
           onChange={onShowScalingEfficiencyChanged}
@@ -285,11 +250,6 @@ function WeaponListSettings({
           label="Scaling efficiency tooltips"
           checked={showScalingTooltips}
           onChange={onShowScalingTooltipsChanged}
-        />
-        <BooleanInput
-          label="Background calculations"
-          checked={backgroundCalculations}
-          onChange={onBackgroundCalculationsChanged}
         />
         <BooleanInput
           label="Calculator help tooltips"
