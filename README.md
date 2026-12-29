@@ -3,7 +3,7 @@
 [**Open the calculator**](https://chasam1.github.io/elden-ring-weapon-calculator/)
 
 A weapon comparison, attribute optimization and equipment discovery tool dedicated to ELDEN RING Reforged.
-Supported regulation: **v2.3.10.1**. This fork focuses on weapon statistics,
+Supported regulation: **v2.3.11.5**. This fork focuses on weapon statistics,
 shared offensive attribute allocation and equipment compatibility rather than
 full character build planning. Vanilla, The Convergence and Clever's regulations
 are not supported by this fork.

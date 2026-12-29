@@ -2,7 +2,7 @@ ELDEN RING REFORGED WEAPON CALCULATOR
 CHANGELOG
 ========================================================================
 Fork maintained by ChaSam1
-Reforged data version: v2.3.10.1
+Reforged data version: v2.3.11.5
 Release notes prepared: December 2, 2026
 
 Original calculator creator: Tom Clark

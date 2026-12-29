@@ -5,7 +5,7 @@
 const fs = require("node:fs"),
   assert = require("node:assert/strict");
 const old = process.argv[2],
-  next = process.argv[3] || "public/regulation-reforged-v2.3.10.1.js";
+  next = process.argv[3] || "public/regulation-reforged-v2.3.11.5.js";
 if (!old) {
   console.error(
     "Usage: node scripts/err-verify-physical-metadata.cjs <backup-database> [new-database]",
@@ -44,7 +44,7 @@ try {
     assert.deepEqual(strip(after), strip(before));
   } catch {
     throw Error(
-      "Database changed beyond the new physical metadata. Do not deploy until the discrepancy is reviewed. Confirm the exact v2.3.10.1 input files.",
+      "Database changed beyond the new physical metadata. Do not deploy until the discrepancy is reviewed. Confirm the exact v2.3.11.5 input files.",
     );
   }
   const counts = Object.fromEntries(
