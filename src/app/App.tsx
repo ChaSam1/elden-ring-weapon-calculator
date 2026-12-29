@@ -338,6 +338,15 @@ export default function App() {
     [total, limit],
   );
 
+  const regulationNotice = useMemo(
+    () => (
+      <RegulationVersionAlert key={regulationVersionName}>
+        {regulationVersion.info}
+      </RegulationVersionAlert>
+    ),
+    [regulationVersionName, regulationVersion.info],
+  );
+
   let mainContent: ReactNode;
   if (error) {
     mainContent = (
@@ -357,11 +366,7 @@ export default function App() {
         budgetMode={attributeInvestment.budget !== null}
         showScalingEfficiency={showScalingEfficiency}
         showScalingTooltips={showScalingTooltips}
-        regulationNotice={
-          <RegulationVersionAlert key={regulationVersionName}>
-            {regulationVersion.info}
-          </RegulationVersionAlert>
-        }
+        regulationNotice={regulationNotice}
         regulationVersionName={regulationVersionName}
         rowGroups={rowGroups}
         allFilteredRows={allFilteredRows}

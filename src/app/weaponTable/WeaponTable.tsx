@@ -265,6 +265,56 @@ function WeaponTable({
     ? rowCount + rowGroups.filter((g) => g.name != null).length + 2
     : undefined;
 
+  // Keep the row element tree stable during toolbar-only updates.
+  // Context changes still reach row consumers through React.
+  const rowBody = useMemo(
+    () =>
+      virtualActive ? (
+        <VirtualWeaponRows
+          groups={rowGroups}
+          compact={layout.compact}
+          columnIdentity={columnGroups}
+          renderRow={renderVirtualRow}
+          renderHeader={renderVirtualHeader}
+        />
+      ) : rowGroups.length > 0 ? (
+        rowGroups.map(({ key, name, rows }) => (
+          <WeaponTableGroup key={key} role="rowgroup">
+            {name != null && (
+              <WeaponTableGroupHeaderRow role="row">
+                <Typography component="span" variant="subtitle2" role="columnheader">
+                  {name}
+                </Typography>
+              </WeaponTableGroupHeaderRow>
+            )}
+
+            {rows.map((row) => (
+              <DataRow
+                key={`${row[0].weaponName},${row[0].affinityId},${row[0].variant ?? ""}`}
+                columnGroups={columnGroups}
+                row={row}
+                winners={highlighted?.get(row)}
+              />
+            ))}
+          </WeaponTableGroup>
+        ))
+      ) : (
+        <Box display="grid" sx={{ minHeight: "480px", px: "10px", gap: 3 }}>
+          {placeholder}
+        </Box>
+      ),
+    [
+      virtualActive,
+      rowGroups,
+      layout.compact,
+      columnGroups,
+      renderVirtualRow,
+      renderVirtualHeader,
+      highlighted,
+      placeholder,
+    ],
+  );
+
   return (
     <>
       <Box display="flex" alignItems="center" flexWrap="wrap" gap={2}>
@@ -432,42 +482,7 @@ function WeaponTable({
                   />
                 </Box>
                 <Profiler id="weapon-table-rows" onRender={profileTableRender}>
-                  {virtualActive ? (
-                    <VirtualWeaponRows
-                      groups={rowGroups}
-                      compact={layout.compact}
-                      columnIdentity={columnGroups}
-                      renderRow={renderVirtualRow}
-                      renderHeader={renderVirtualHeader}
-                    />
-                  ) : rowGroups.length > 0 ? (
-                    rowGroups.map(({ key, name, rows }) => (
-                      <WeaponTableGroup key={key} role="rowgroup">
-                        {name != null && (
-                          <WeaponTableGroupHeaderRow role="row">
-                            <Typography component="span" variant="subtitle2" role="columnheader">
-                              {name}
-                            </Typography>
-                          </WeaponTableGroupHeaderRow>
-                        )}
-
-                        {rows.map((row) => (
-                          <DataRow
-                            key={`${row[0].weaponName},${row[0].affinityId},${
-                              row[0].variant ?? ""
-                            }`}
-                            columnGroups={columnGroups}
-                            row={row}
-                            winners={highlighted?.get(row)}
-                          />
-                        ))}
-                      </WeaponTableGroup>
-                    ))
-                  ) : (
-                    <Box display="grid" sx={{ minHeight: "480px", px: "10px", gap: 3 }}>
-                      {placeholder}
-                    </Box>
-                  )}
+                  {rowBody}
                 </Profiler>
                 {footer != null && (
                   <Box display="grid" sx={{ minHeight: "36px", px: "10px" }}>
