@@ -1,4 +1,8 @@
-import { investmentMinimums, maxInvestedAttribute, type AttributeInvestment } from "../calculator/attributeInvestment.ts";
+import {
+  investmentMinimums,
+  maxInvestedAttribute,
+  type AttributeInvestment,
+} from "../calculator/attributeInvestment.ts";
 import { AttributeInvestmentPanel } from "./AttributeInvestmentPanel.tsx";
 import { useHelpTitle, controlDescriptions, attributeDescriptions } from "./controlHelp.ts";
 import { memo } from "react";
@@ -65,7 +69,12 @@ const WeaponLevelInput = memo(function WeaponLevelInput({
 }: WeaponLevelInputProps) {
   const help = useHelpTitle();
   return (
-    <FormControl fullWidth title={help("Choose the upgrade level for normal (+25) and special (+10) weapons. Base damage and scaling change with upgrades.")}>
+    <FormControl
+      fullWidth
+      title={help(
+        "Choose the upgrade level for normal (+25) and special (+10) weapons. Base damage and scaling change with upgrades.",
+      )}
+    >
       <InputLabel id="upgradeLevelLabel">Weapon Level</InputLabel>
       <Select
         labelId="upgradeLevelLabel"
@@ -126,7 +135,7 @@ interface Props {
   breakpoint: "md" | "lg";
   attributes: Attributes;
   attributeInvestment: AttributeInvestment;
-  investmentObjectives: { ar: boolean; spell: boolean };
+  investmentObjectives: { ar: boolean; spell: boolean; status: boolean };
   onAttributeInvestmentChanged(value: AttributeInvestment): void;
   onResetOffensiveAttributes(): void;
   twoHanding: boolean;
@@ -282,9 +291,19 @@ function WeaponListSettings({
           checked={backgroundCalculations}
           onChange={onBackgroundCalculationsChanged}
         />
-        <BooleanInput label="Calculator help tooltips" checked={showControlHelp} onChange={onShowControlHelpChanged} />
+        <BooleanInput
+          label="Calculator help tooltips"
+          checked={showControlHelp}
+          onChange={onShowControlHelpChanged}
+        />
       </Box>
-      <AttributeInvestmentPanel attributes={attributes} investment={attributeInvestment} objectives={investmentObjectives} onChange={onAttributeInvestmentChanged} onReset={onResetOffensiveAttributes} />
+      <AttributeInvestmentPanel
+        attributes={attributes}
+        investment={attributeInvestment}
+        objectives={investmentObjectives}
+        onChange={onAttributeInvestmentChanged}
+        onReset={onResetOffensiveAttributes}
+      />
     </Box>
   );
 }

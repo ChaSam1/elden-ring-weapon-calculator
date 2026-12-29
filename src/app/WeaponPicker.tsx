@@ -54,7 +54,15 @@ function WeaponPicker({ onSelectedWeaponsChanged, weaponOptions, selectedWeapons
         isOptionEqualToValue={(option, selected) => option.value === selected.value}
         value={selectedWeapons}
         onChange={handleOnChange}
-        renderInput={(params) => <TextField {...params} label="Weapons" title={help("Search for specific weapons by name. Selecting weapons overrides the weapon type and Effective only filters; applicable affinity and DLC filters still apply.")} />}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            label="Weapons"
+            title={help(
+              "Search for specific weapons by name. Selecting weapons overrides the weapon type and Effective only filters; applicable affinity and DLC filters still apply.",
+            )}
+          />
+        )}
         groupBy={(weapon) => weapon.type}
         size="small"
       />

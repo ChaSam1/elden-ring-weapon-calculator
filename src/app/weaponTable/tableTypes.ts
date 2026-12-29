@@ -25,4 +25,3 @@ export interface WeaponTableColumnGroupDef {
   columns: readonly WeaponTableColumnDef[];
   sx?: SystemStyleObject<Theme> | ((theme: Theme) => SystemStyleObject<Theme>);
 }
-

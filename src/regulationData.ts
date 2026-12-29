@@ -144,15 +144,18 @@ function sharedTable<T>(cache: Map<string, T>, inputs: unknown[], create: () => 
 /**
  * Decode the game regulation data into a convenient JavaScript object used in the React app
  */
-export function decodeRegulationData({
-  calcCorrectGraphs,
-  attackElementCorrects,
-  reinforceTypes,
-  statusSpEffectParams,
-  weapons,
-  scalingTiers,
-  attributeBonuses,
-}: EncodedRegulationDataJson, regulationVersion: Pick<RegulationVersion, "statusAdditionalCalcCorrectGraphId">): Weapon[] {
+export function decodeRegulationData(
+  {
+    calcCorrectGraphs,
+    attackElementCorrects,
+    reinforceTypes,
+    statusSpEffectParams,
+    weapons,
+    scalingTiers,
+    attributeBonuses,
+  }: EncodedRegulationDataJson,
+  regulationVersion: Pick<RegulationVersion, "statusAdditionalCalcCorrectGraphId">,
+): Weapon[] {
   const calcCorrectGraphsById = new Map(
     Object.entries(calcCorrectGraphs).map(([calcCorrectGraphId, calcCorrectGraph]) => [
       +calcCorrectGraphId,
@@ -236,59 +239,80 @@ export function decodeRegulationData({
 
       // Using the base unupgraded attack and ReinforceParamWeapon for this weapon, calculate the
       // base attack at each upgrade level
-      const attack: Weapon["attack"] = sharedTable(attackTables, [reinforceTypeId, unupgradedAttack, statusSpEffectParamIds ?? []], () => reinforceParams.map((reinforceParam) => {
-        const attackAtUpgradeLevel: Weapon["attack"][number] = {};
+      const attack: Weapon["attack"] = sharedTable(
+        attackTables,
+        [reinforceTypeId, unupgradedAttack, statusSpEffectParamIds ?? []],
+        () =>
+          reinforceParams.map((reinforceParam) => {
+            const attackAtUpgradeLevel: Weapon["attack"][number] = {};
 
-        unupgradedAttack.forEach(([attackPowerType, unupgradedAttackPower]) => {
-          attackAtUpgradeLevel[attackPowerType] =
-            unupgradedAttackPower * (reinforceParam.attack[attackPowerType] ?? 0);
-        });
+            unupgradedAttack.forEach(([attackPowerType, unupgradedAttackPower]) => {
+              attackAtUpgradeLevel[attackPowerType] =
+                unupgradedAttackPower * (reinforceParam.attack[attackPowerType] ?? 0);
+            });
 
-        const offsets = [
-          reinforceParam.statusSpEffectId1,
-          reinforceParam.statusSpEffectId2,
-          reinforceParam.statusSpEffectId3,
-        ];
+            const offsets = [
+              reinforceParam.statusSpEffectId1,
+              reinforceParam.statusSpEffectId2,
+              reinforceParam.statusSpEffectId3,
+            ];
 
-        statusSpEffectParamIds?.forEach((spEffectParamId, i) => {
-          if (spEffectParamId) {
-            const statusSpEffectParam = statusSpEffectParams[spEffectParamId + (offsets[i] ?? 0)];
-            Object.assign(attackAtUpgradeLevel, statusSpEffectParam);
-          }
-        });
+            statusSpEffectParamIds?.forEach((spEffectParamId, i) => {
+              if (spEffectParamId) {
+                const statusSpEffectParam =
+                  statusSpEffectParams[spEffectParamId + (offsets[i] ?? 0)];
+                Object.assign(attackAtUpgradeLevel, statusSpEffectParam);
+              }
+            });
 
-        return attackAtUpgradeLevel;
-      }));
+            return attackAtUpgradeLevel;
+          }),
+      );
 
       // Using the base unupgraded scaling and ReinforceParamWeapon for this weapon, calculate the
       // base scaling at each upgrade level
-      const attributeScaling: Weapon["attributeScaling"] = sharedTable(scalingTables, [reinforceTypeId, unupgradedAttributeScaling], () => reinforceParams.map((reinforceParam) => {
-        const attributeScalingAtUpgradeLevel: Weapon["attributeScaling"][number] = {};
-        unupgradedAttributeScaling.forEach(([attribute, unupgradedScaling]) => {
-          attributeScalingAtUpgradeLevel[attribute] =
-            unupgradedScaling * reinforceParam.attributeScaling[attribute];
-        });
+      const attributeScaling: Weapon["attributeScaling"] = sharedTable(
+        scalingTables,
+        [reinforceTypeId, unupgradedAttributeScaling],
+        () =>
+          reinforceParams.map((reinforceParam) => {
+            const attributeScalingAtUpgradeLevel: Weapon["attributeScaling"][number] = {};
+            unupgradedAttributeScaling.forEach(([attribute, unupgradedScaling]) => {
+              attributeScalingAtUpgradeLevel[attribute] =
+                unupgradedScaling * reinforceParam.attributeScaling[attribute];
+            });
 
-        return attributeScalingAtUpgradeLevel;
-      }));
+            return attributeScalingAtUpgradeLevel;
+          }),
+      );
 
       // Using the base unupgraded guard cut rate and ReinforceParamWeapon for this weapon, calculate the
       // guard cut rate at each upgrade level
-      const guardCutRate: Weapon["guardCutRate"] = sharedTable(guardTables, [reinforceTypeId, unupgradedGuardCutRate], () => reinforceParams.map((reinforceParam) => {
-        const guardCutRateAtUpgradeLevel: Weapon["guardCutRate"][number] = {};
-        unupgradedGuardCutRate.forEach(([attackPowerType, unupgradedGuard]) => {
-          guardCutRateAtUpgradeLevel[attackPowerType] =
-            unupgradedGuard * (reinforceParam.guardCutRate[attackPowerType] ?? 0);
-        });
+      const guardCutRate: Weapon["guardCutRate"] = sharedTable(
+        guardTables,
+        [reinforceTypeId, unupgradedGuardCutRate],
+        () =>
+          reinforceParams.map((reinforceParam) => {
+            const guardCutRateAtUpgradeLevel: Weapon["guardCutRate"][number] = {};
+            unupgradedGuardCutRate.forEach(([attackPowerType, unupgradedGuard]) => {
+              guardCutRateAtUpgradeLevel[attackPowerType] =
+                unupgradedGuard * (reinforceParam.guardCutRate[attackPowerType] ?? 0);
+            });
 
-        return guardCutRateAtUpgradeLevel;
-      }));
+            return guardCutRateAtUpgradeLevel;
+          }),
+      );
 
       // Using the base stability and ReinforceParamWeapon for this weapon, calculate the
       // stability at each upgrade level
-      const stability: Weapon["stability"] = sharedTable(stabilityTables, [reinforceTypeId, unupgradedStability], () => reinforceParams.map((reinforceParam) => {
-        return unupgradedStability * reinforceParam.stability;
-      }));
+      const stability: Weapon["stability"] = sharedTable(
+        stabilityTables,
+        [reinforceTypeId, unupgradedStability],
+        () =>
+          reinforceParams.map((reinforceParam) => {
+            return unupgradedStability * reinforceParam.stability;
+          }),
+      );
 
       return {
         ...weapon,
@@ -299,7 +323,10 @@ export function decodeRegulationData({
         stability,
         attackElementCorrect,
         calcCorrectGraphs: weaponCalcCorrectGraphs,
-        statusAdditionalCalcCorrectGraph: regulationVersion.statusAdditionalCalcCorrectGraphId !== undefined ? getCalcCorrectGraph(regulationVersion.statusAdditionalCalcCorrectGraphId) : undefined,
+        statusAdditionalCalcCorrectGraph:
+          regulationVersion.statusAdditionalCalcCorrectGraphId !== undefined
+            ? getCalcCorrectGraph(regulationVersion.statusAdditionalCalcCorrectGraphId)
+            : undefined,
         scalingTiers,
         attributeBonuses,
         dlc,

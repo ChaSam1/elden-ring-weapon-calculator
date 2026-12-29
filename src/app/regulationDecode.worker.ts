@@ -13,6 +13,9 @@ scope.onmessage = ({ data }) => {
     const weapons = decodeRegulationData(parseRegulationData(data.json), data.options);
     scope.postMessage({ ok: true, weapons, decodeMs: performance.now() - start });
   } catch (error) {
-    scope.postMessage({ ok: false, message: error instanceof Error ? error.message : String(error) });
+    scope.postMessage({
+      ok: false,
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 };

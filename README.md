@@ -52,6 +52,11 @@ ManDude's calculator rather than the Reforged mod itself.
   within each weapon tier; other weapons are tie-breakers within that tier.
   Equal balances all weapons together. Dedicated casting tools use casting
   only; weapon catalysts use the requested channel or both in Equal.
+  Status buildup maximizes normalized listed buildup; AR + status balances
+  AR and buildup using fixed all-99 references. Equal retains AR/casting.
+  Optimize efficient investment with a fixed cost of one numerical unit per
+  paid level. Compare with the read-only full-budget reference; unused points
+  can be assigned elsewhere.
   Compare all 16 starting classes without automatically switching classes.
 - Use a manual offensive budget or derive it from Rune Level and minimum
   Vigor, Mind and Endurance targets. Respect Grafted Rune bonuses, weapon

@@ -1,9 +1,21 @@
 import regulationVersions from "./regulationVersions.tsx";
-import { normalizeReforgedAppPatch, normalizeLayoutSettings, normalizeNumericFilters, normalizeSecondary, record, stringList, readJSON, writeSetting } from "./settingsValidation.ts";
+import {
+  normalizeReforgedAppPatch,
+  normalizeLayoutSettings,
+  normalizeNumericFilters,
+  normalizeSecondary,
+  record,
+  stringList,
+  readJSON,
+  writeSetting,
+} from "./settingsValidation.ts";
 
 export const regulationNames = Object.keys(regulationVersions);
-const affinityIds = new Set(Object.values(regulationVersions).flatMap(v => [...v.affinityOptions.keys()]));
-export const sanitizeAppSettings = (value: unknown) => normalizeReforgedAppPatch(value, affinityIds);
+const affinityIds = new Set(
+  Object.values(regulationVersions).flatMap((v) => [...v.affinityOptions.keys()]),
+);
+export const sanitizeAppSettings = (value: unknown) =>
+  normalizeReforgedAppPatch(value, affinityIds);
 const maxConfigLength = 100000;
 
 // Explicit allowlist. Favourites, private presets and device-specific worker preferences are never shared.
@@ -23,13 +35,21 @@ function sharedPreferences(data: Record<string, unknown>): Record<string, unknow
   if (record(filters)) result["err-numeric-filters-v1"] = normalizeNumericFilters(filters);
   return result;
 }
-const sharedKeys = ["err-calculator-hidden-columns-v3", "err-scaling-efficiency-v1", "err-scaling-efficiency-tooltips-v1", "err-table-layout-v1", "err-secondary-sort-v1", "err-numeric-filters-v1"];
+const sharedKeys = [
+  "err-calculator-hidden-columns-v3",
+  "err-scaling-efficiency-v1",
+  "err-scaling-efficiency-tooltips-v1",
+  "err-table-layout-v1",
+  "err-secondary-sort-v1",
+  "err-numeric-filters-v1",
+];
 export function createShareURL(): string {
-  const values = Object.fromEntries(sharedKeys.map(key => [key, readJSON(key)]));
+  const values = Object.fromEntries(sharedKeys.map((key) => [key, readJSON(key)]));
   const payload = { app: sanitizeAppSettings(readJSON("appState")), ...sharedPreferences(values) };
   const url = new URL(window.location.href);
   const raw = JSON.stringify(payload);
-  if (raw.length > maxConfigLength) throw new Error("Too many settings to share. Reduce the selected weapons and try again.");
+  if (raw.length > maxConfigLength)
+    throw new Error("Too many settings to share. Reduce the selected weapons and try again.");
   url.searchParams.set("config", raw);
   return url.toString();
 }
@@ -40,9 +60,12 @@ export function importSharedConfig() {
     const data = record(JSON.parse(raw));
     if (!data || !record(data.app)) return undefined;
     const app = sanitizeAppSettings(data.app);
-    for (const [key, value] of Object.entries(sharedPreferences(data))) writeSetting(key, JSON.stringify(value));
+    for (const [key, value] of Object.entries(sharedPreferences(data)))
+      writeSetting(key, JSON.stringify(value));
     return app;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 // Clean the URL after React has initialized all state, not inside a state initializer.
 export function clearSharedConfig(): void {
@@ -51,5 +74,7 @@ export function clearSharedConfig(): void {
     if (!url.searchParams.has("config")) return;
     url.searchParams.delete("config");
     window.history.replaceState(window.history.state, "", url.toString());
-  } catch { /* History may be restricted; the link remains usable. */ }
+  } catch {
+    /* History may be restricted; the link remains usable. */
+  }
 }

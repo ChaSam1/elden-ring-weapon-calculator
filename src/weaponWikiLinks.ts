@@ -4,8 +4,10 @@
 const reforgedWiki = "https://err.fandom.com/wiki/";
 const vanillaWiki = "https://eldenring.wiki.gg/wiki/";
 const fatedWhetblade = reforgedWiki + "Fated_Whetblade";
-const normalize = (name: string) => name.normalize("NFC").replace(/[’‘]/g, "'").trim().replace(/\s+/g, " ").toLowerCase();
-const page = (base: string, name: string) => base + encodeURIComponent(name.replaceAll(" ", "_")).replace(/'/g, "%27");
+const normalize = (name: string) =>
+  name.normalize("NFC").replace(/[’‘]/g, "'").trim().replace(/\s+/g, " ").toLowerCase();
+const page = (base: string, name: string) =>
+  base + encodeURIComponent(name.replaceAll(" ", "_")).replace(/'/g, "%27");
 
 const directTitles = [
   // Six direct article titles supplied by the maintainer.
@@ -66,54 +68,70 @@ const directTitles = [
   "Suncatcher",
   "Sun Realm Sword",
   "Twinbird Caduceus",
-  "Vulgar Militia Chain Sickle"
+  "Vulgar Militia Chain Sickle",
 ];
 const aliases = {
-  "Avionette Scimitar": "Avionette Scimitars"
+  "Avionette Scimitar": "Avionette Scimitars",
 };
 const renamedVanilla = {
   "Brass Dagger": "Erdsteel Dagger",
-  "Zweihänder": "Zweihander",
+  Zweihänder: "Zweihander",
   "Greatswords of Radahn": "Remembrance of a God and a Lord",
   "Scepter of the All-Knowing Staff": "Scepter of the All-Knowing",
   "Marionette Spiked Spear": "Spiked Spear",
   "Dragonscale Halberd": "Dragon Halberd",
   "Rotten Duelist Greataxe": "Rotten Greataxe",
-  "Dark Glintstone Staff": "Carian Glintstone Staff"
+  "Dark Glintstone Staff": "Carian Glintstone Staff",
 };
 const links = new Map<string, string>([
-  ...directTitles.map(title => [normalize(title), page(reforgedWiki, title)] as const),
-  ...Object.entries(aliases).map(([name, title]) => [normalize(name), page(reforgedWiki, title)] as const),
+  ...directTitles.map((title) => [normalize(title), page(reforgedWiki, title)] as const),
+  ...Object.entries(aliases).map(
+    ([name, title]) => [normalize(name), page(reforgedWiki, title)] as const,
+  ),
 ]);
-const vanillaAliases = new Map(Object.entries(renamedVanilla).map(([name, title]) => [normalize(name), page(vanillaWiki, title)]));
+const vanillaAliases = new Map(
+  Object.entries(renamedVanilla).map(([name, title]) => [
+    normalize(name),
+    page(vanillaWiki, title),
+  ]),
+);
 
 // Reviewed against the v2.3.10.1 local name audit. These are vanilla
 // article titles, even though Reforged displays different weapon names.
-const reviewedVanillaAliases = new Map(Object.entries({
-  "Backhand Blades": "Backhand Blade",
-  "Curseblade's Cirques": "Curseblade's Cirque",
-  "Dancing Blades of Ranah": "Dancing Blade of Ranah",
-  "Horned Warrior's Swords": "Horned Warrior's Sword",
-  "Ornamental Straight Swords": "Ornamental Straight Sword",
-  "Smithscript Cirques": "Smithscript Cirque",
-  "Starscourge Greatswords": "Starscourge Greatsword",
-  "Poison Perfume Bottle": "Deadly Poison Perfume Bottle"
-}).map(([name, title]) => [normalize(name), page(vanillaWiki, title)]));
+const reviewedVanillaAliases = new Map(
+  Object.entries({
+    "Backhand Blades": "Backhand Blade",
+    "Curseblade's Cirques": "Curseblade's Cirque",
+    "Dancing Blades of Ranah": "Dancing Blade of Ranah",
+    "Horned Warrior's Swords": "Horned Warrior's Sword",
+    "Ornamental Straight Swords": "Ornamental Straight Sword",
+    "Smithscript Cirques": "Smithscript Cirque",
+    "Starscourge Greatswords": "Starscourge Greatsword",
+    "Poison Perfume Bottle": "Deadly Poison Perfume Bottle",
+  }).map(([name, title]) => [normalize(name), page(vanillaWiki, title)]),
+);
 // Direct article routing: no Reforged search-result fallback.
 // Official Tarnished Edition armaments have vanilla wiki articles despite
 // being absent from the older v1.16.1 comparison database.
-const tarnishedTitles = new Map([
-  "Golden Order Flail",
-  "Hefty Scimitar",
-  "Idus Sword",
-  "Leontiel's Greatsword",
-  "Reed Great Katana",
-  "Reverse-Bladed Sword",
-  "Ritual Thrusting Shield",
-  "Silver Grooved Shield"
-].map(name => [normalize(name), page(vanillaWiki, name)]));
+const tarnishedTitles = new Map(
+  [
+    "Golden Order Flail",
+    "Hefty Scimitar",
+    "Idus Sword",
+    "Leontiel's Greatsword",
+    "Reed Great Katana",
+    "Reverse-Bladed Sword",
+    "Ritual Thrusting Shield",
+    "Silver Grooved Shield",
+  ].map((name) => [normalize(name), page(vanillaWiki, name)]),
+);
 
-export function resolveWeaponWikiUrl(weapon: { weaponName: string; name: string; affinityId: number; url?: string | null }): string | null {
+export function resolveWeaponWikiUrl(weapon: {
+  weaponName: string;
+  name: string;
+  affinityId: number;
+  url?: string | null;
+}): string | null {
   // Respect explicit null entries (intentionally unlinked weapons).
   if (weapon.url === null) return null;
   const name = normalize(weapon.weaponName);
@@ -121,13 +139,19 @@ export function resolveWeaponWikiUrl(weapon: { weaponName: string; name: string;
   if (name === normalize("Greatswords of Radahn")) return reforgedWiki + "Vanilla_Weapons_Changes";
   const known = links.get(name) ?? links.get(familyName);
   if (known) return known;
-  if (weapon.affinityId === 23 || /\bfated\b/i.test(weapon.name) || /\bfated\b/i.test(weapon.weaponName)) return fatedWhetblade;
+  if (
+    weapon.affinityId === 23 ||
+    /\bfated\b/i.test(weapon.name) ||
+    /\bfated\b/i.test(weapon.weaponName)
+  )
+    return fatedWhetblade;
   // Unmapped new armaments do not get a guessed article or search URL.
   if (/^(gracebound |ambassador's )/.test(familyName)) return null;
   const reviewed = reviewedVanillaAliases.get(name) ?? tarnishedTitles.get(name);
   if (reviewed) return reviewed;
   if (weapon.url !== undefined) {
-    if (/^https:\/\/err\.fandom\.com\/wiki\/Special:Search(?:[/?#]|$)/i.test(weapon.url)) return null;
+    if (/^https:\/\/err\.fandom\.com\/wiki\/Special:Search(?:[/?#]|$)/i.test(weapon.url))
+      return null;
     // Older explicit overrides occasionally omitted the /wiki/ path.
     if (/^https:\/\/eldenring\.wiki\.gg\/(?!wiki\/)[^/?#]+$/.test(weapon.url)) {
       return weapon.url.replace("https://eldenring.wiki.gg/", vanillaWiki);

@@ -17,7 +17,11 @@ export const ScalingEfficiencyContext = createContext({
   tooltips: true,
 });
 type EfficiencyGetter = () => ScalingEfficiencyDisplay | undefined;
-function EfficiencyText({ efficiency, originalTitle, children }: {
+function EfficiencyText({
+  efficiency,
+  originalTitle,
+  children,
+}: {
   efficiency?: EfficiencyGetter;
   originalTitle?: string;
   children: ReactNode;
@@ -25,11 +29,13 @@ function EfficiencyText({ efficiency, originalTitle, children }: {
   const { colours, tooltips } = useContext(ScalingEfficiencyContext);
   const info = colours || tooltips ? efficiency?.() : undefined;
   if (!info) return originalTitle ? <span title={originalTitle}>{children}</span> : <>{children}</>;
-  const title = tooltips
-    ? [originalTitle, info.title].filter(Boolean).join("\n\n")
-    : originalTitle;
+  const title = tooltips ? [originalTitle, info.title].filter(Boolean).join("\n\n") : originalTitle;
   if (!colours) return <span title={title}>{children}</span>;
-  return <span className={`err-scaling-${info.stage}`} title={title}>{children}</span>;
+  return (
+    <span className={`err-scaling-${info.stage}`} title={title}>
+      {children}
+    </span>
+  );
 }
 export const blankIcon = <RemoveIcon color="disabled" fontSize="small" />;
 
@@ -95,7 +101,10 @@ export const ScalingRenderer = memo(function ScalingRenderer({
 }) {
   const scalingValue = attributeScaling[upgradeLevel][attribute];
   return scalingValue ? (
-    <EfficiencyText efficiency={efficiency} originalTitle={`${Math.round(scalingValue * 1000000) / 10000}%`}>
+    <EfficiencyText
+      efficiency={efficiency}
+      originalTitle={`${Math.round(scalingValue * 1000000) / 10000}%`}
+    >
       {numerical
         ? `${Math.round(scalingValue * 10000) / 100}`
         : scalingTiers.find(([value]) => scalingValue >= value)?.[1]}
@@ -125,7 +134,9 @@ export const AttributeRequirementRenderer = memo(function AttributeRequirementRe
   if (ineffective) {
     return (
       <Typography
-        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
+        component="span"
+        variant="inherit"
+        sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={
           `${requirement}. Unable to wield this weapon effectively with present` +
           ` ${getAttributeLabel(attribute)} stat`
@@ -158,7 +169,9 @@ export const AttackPowerRenderer = memo(function AttackPowerRenderer({
   if (ineffective) {
     return (
       <Typography
-        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
+        component="span"
+        variant="inherit"
+        sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}. Unable to wield this weapon effectively with present stats`}
       >
         {round(value)}
@@ -166,7 +179,11 @@ export const AttackPowerRenderer = memo(function AttackPowerRenderer({
     );
   }
 
-  return efficiency ? <EfficiencyText efficiency={efficiency}>{round(value)}</EfficiencyText> : <>{round(value)}</>;
+  return efficiency ? (
+    <EfficiencyText efficiency={efficiency}>{round(value)}</EfficiencyText>
+  ) : (
+    <>{round(value)}</>
+  );
 });
 
 /**
@@ -190,15 +207,24 @@ export const AttackPowerWithBaseRenderer = memo(function AttackPowerWithBaseRend
   if (ineffective) {
     return (
       <Typography
-        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
+        component="span"
+        variant="inherit"
+        sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}. Unable to wield this weapon effectively with present stats`}
       >
-        <span className="err-split-damage">{round(valueBase)} - {-round(value-valueBase)}</span>
+        <span className="err-split-damage">
+          {round(valueBase)} - {-round(value - valueBase)}
+        </span>
       </Typography>
     );
   }
 
-  return <span className="err-split-damage">{round(valueBase)} + <EfficiencyText efficiency={efficiency}>{round(value-valueBase)}</EfficiencyText></span>;
+  return (
+    <span className="err-split-damage">
+      {round(valueBase)} +{" "}
+      <EfficiencyText efficiency={efficiency}>{round(value - valueBase)}</EfficiencyText>
+    </span>
+  );
 });
 
 /**
@@ -220,7 +246,9 @@ export const ScalingPercentRenderer = memo(function ScalingPercentRenderer({
   if (ineffective) {
     return (
       <Typography
-        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
+        component="span"
+        variant="inherit"
+        sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}%. Unable to wield this weapon effectively with present stats`}
       >
         {round(value)}%
@@ -228,7 +256,7 @@ export const ScalingPercentRenderer = memo(function ScalingPercentRenderer({
     );
   }
 
-  return <EfficiencyText efficiency={efficiency}>{round(value*10)/10}%</EfficiencyText>;
+  return <EfficiencyText efficiency={efficiency}>{round(value * 10) / 10}%</EfficiencyText>;
 });
 
 /**
@@ -258,52 +286,50 @@ export const ScalingPercentWithBaseRenderer = memo(function ScalingPercentWithBa
   if (value == 0) {
     return <>{round(valueBase)}</>;
   }
-  
+
   if (ineffective) {
     return (
       <Typography
-        component="span" variant="inherit" sx={{ color: (theme) => theme.palette.error.main }}
+        component="span"
+        variant="inherit"
+        sx={{ color: (theme) => theme.palette.error.main }}
         aria-label={`${round(value)}%. Unable to wield this weapon effectively with present stats`}
       >
-        <span className="err-split-damage">{round(valueBase)} - {-round(value*10)/10}%</span>
+        <span className="err-split-damage">
+          {round(valueBase)} - {-round(value * 10) / 10}%
+        </span>
       </Typography>
     );
   }
 
-  return <span className="err-split-damage">{round(valueBase)} + <EfficiencyText efficiency={efficiency}>{round(value*10)/10}%</EfficiencyText></span>;
+  return (
+    <span className="err-split-damage">
+      {round(valueBase)} +{" "}
+      <EfficiencyText efficiency={efficiency}>{round(value * 10) / 10}%</EfficiencyText>
+    </span>
+  );
 });
 
 /**
  * Component that displays one cut rate (guard negation) for a damage type of a weapon. Also guard stability.
  */
-export const CutRateRenderer = memo(function CutRateRenderer({
-  value,
-}: {
-  value?: number;
-}) {
+export const CutRateRenderer = memo(function CutRateRenderer({ value }: { value?: number }) {
   if (value == null || value == 0) {
     return blankIcon;
   }
 
-  return (
-    <span title={`${value}%`}>
-      {`${Math.min(100, Math.round(value * 10) / 10)}%`}
-    </span>);
+  return <span title={`${value}%`}>{`${Math.min(100, Math.round(value * 10) / 10)}%`}</span>;
 });
 
 /**
  * Component that displays the range modifier of a weapon.
  */
-export const BowDistRenderer = memo(function BowDistRenderer({
-  value,
-}: {
-  value: number;
-}) {
+export const BowDistRenderer = memo(function BowDistRenderer({ value }: { value: number }) {
   if (value == -1) {
     return blankIcon;
   }
 
-  return (<>{value+100}%</>);
+  return <>{value + 100}%</>;
 });
 
 /**
@@ -311,7 +337,7 @@ export const BowDistRenderer = memo(function BowDistRenderer({
  */
 export const WeakRateRenderer = memo(function WeakRateRenderer({
   weapon: { weakRate },
-  type
+  type,
 }: {
   weapon: Weapon;
   type: number;
@@ -320,5 +346,5 @@ export const WeakRateRenderer = memo(function WeakRateRenderer({
     return blankIcon;
   }
 
-  return (<>{round((weakRate[type]-1)*100*100)/100}%</>);
+  return <>{round((weakRate[type] - 1) * 100 * 100) / 100}%</>;
 });

@@ -69,7 +69,7 @@ const regulationVersions: Record<RegulationVersionName, RegulationVersion> = {
       </>
     ),
     affinityOptions: reforgedAffinityOptions,
-    getEnemyTypeLabel : getReforgedEnemyTypeLabel,
+    getEnemyTypeLabel: getReforgedEnemyTypeLabel,
     disableTwoHandingAttackPowerBonus: true,
     ineffectiveAttributePenalty: 0.5,
     statusAdditionalCalcCorrectGraphId: 1007,

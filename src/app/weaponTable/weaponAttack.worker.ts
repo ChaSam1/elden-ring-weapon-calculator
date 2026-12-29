@@ -1,4 +1,8 @@
-import { calculateCoreAttack, type BatchRequest, type BatchResponse } from "../../calculator/weaponBatch.ts";
+import {
+  calculateCoreAttack,
+  type BatchRequest,
+  type BatchResponse,
+} from "../../calculator/weaponBatch.ts";
 import type { Weapon, WeaponAttackResult } from "../../calculator/calculator.ts";
 
 const scope = self as unknown as {
@@ -8,8 +12,15 @@ const scope = self as unknown as {
 let weapons: readonly Weapon[] = [];
 let active: number | undefined;
 scope.onmessage = ({ data }) => {
-  if (data.kind === "init") { active = undefined; weapons = data.weapons; return; }
-  if (data.kind === "cancel") { if (active === data.id) active = undefined; return; }
+  if (data.kind === "init") {
+    active = undefined;
+    weapons = data.weapons;
+    return;
+  }
+  if (data.kind === "cancel") {
+    if (active === data.id) active = undefined;
+    return;
+  }
   active = data.id;
   const { id, indices, scenario } = data;
   const results: WeaponAttackResult[] = [];
@@ -20,13 +31,21 @@ scope.onmessage = ({ data }) => {
     try {
       const start = performance.now();
       const end = Math.min(indices.length, results.length + 64);
-      for (let i = results.length; i < end; i++) results.push(calculateCoreAttack(weapons[indices[i]], scenario));
+      for (let i = results.length; i < end; i++)
+        results.push(calculateCoreAttack(weapons[indices[i]], scenario));
       computeMs += performance.now() - start;
       if (results.length < indices.length) setTimeout(chunk, 0);
-      else { active = undefined; scope.postMessage({ id, ok: true, results, computeMs }); }
+      else {
+        active = undefined;
+        scope.postMessage({ id, ok: true, results, computeMs });
+      }
     } catch (error) {
       active = undefined;
-      scope.postMessage({ id, ok: false, message: error instanceof Error ? error.message : String(error) });
+      scope.postMessage({
+        id,
+        ok: false,
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   }
   chunk();

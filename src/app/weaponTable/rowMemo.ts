@@ -21,7 +21,11 @@ export function equalWinnerSets(a?: ReadonlySet<SortBy>, b?: ReadonlySet<SortBy>
 }
 
 export function equalDataRows(a: DataRowProps, b: DataRowProps): boolean {
-  return a.columnGroups === b.columnGroups && a.row === b.row &&
-    a.virtualIndex === b.virtualIndex && a.virtualStripe === b.virtualStripe &&
-    equalWinnerSets(a.winners, b.winners);
+  return (
+    a.columnGroups === b.columnGroups &&
+    a.row === b.row &&
+    a.virtualIndex === b.virtualIndex &&
+    a.virtualStripe === b.virtualStripe &&
+    equalWinnerSets(a.winners, b.winners)
+  );
 }

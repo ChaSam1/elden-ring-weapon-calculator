@@ -144,7 +144,7 @@ const scalingPercentColumns = Object.fromEntries(
         const { scalingPercent, ineffectiveAttackPowerTypes } = result;
         return (
           <ScalingPercentRenderer
-              efficiency={() => result.getScalingEfficiency?.(attackPowerType)}
+            efficiency={() => result.getScalingEfficiency?.(attackPowerType)}
             value={scalingPercent[attackPowerType]}
             ineffective={ineffectiveAttackPowerTypes.includes(attackPowerType)}
           />
@@ -218,11 +218,7 @@ const cutRateColumns = Object.fromEntries(
         </Typography>
       ),
       render([, { guardCutRate }]) {
-        return (
-          <CutRateRenderer
-            value={guardCutRate[attackPowerType]}
-          />
-        );
+        return <CutRateRenderer value={guardCutRate[attackPowerType]} />;
       },
     },
   ]),
@@ -237,11 +233,7 @@ const stabilityColumn: WeaponTableColumnDef = {
     </Typography>
   ),
   render([, { stability }]) {
-    return (
-      <CutRateRenderer
-        value={Math.floor(stability)}
-      />
-    );
+    return <CutRateRenderer value={Math.floor(stability)} />;
   },
 };
 
@@ -292,7 +284,9 @@ const spellScalingColumn: WeaponTableColumnDef = {
 
     return (
       <AttackPowerRenderer
-        efficiency={() => attackPowerType != null ? result.getSpellScalingEfficiency?.(attackPowerType) : undefined}
+        efficiency={() =>
+          attackPowerType != null ? result.getSpellScalingEfficiency?.(attackPowerType) : undefined
+        }
         value={attackPowerType != null ? spellScaling?.[attackPowerType] : undefined}
         ineffective={
           attackPowerType != null && ineffectiveAttackPowerTypes.includes(attackPowerType)
@@ -314,7 +308,11 @@ const totalSplitAttackPowerColumn: WeaponTableColumnDef = {
     const { attackPower, ineffectiveAttackPowerTypes } = result;
     return (
       <AttackPowerRenderer
-        efficiency={result.remainingAttributePoints === undefined ? undefined : () => result.getScalingEfficiency?.()}
+        efficiency={
+          result.remainingAttributePoints === undefined
+            ? undefined
+            : () => result.getScalingEfficiency?.()
+        }
         value={getTotalDamageAttackPower(attackPower)}
         ineffective={ineffectiveAttackPowerTypes.some((attackPowerType) =>
           allDamageTypes.includes(attackPowerType),
@@ -336,7 +334,11 @@ const totalAttackPowerColumn: WeaponTableColumnDef = {
     const { attackPower, ineffectiveAttackPowerTypes } = result;
     return (
       <AttackPowerRenderer
-        efficiency={result.remainingAttributePoints === undefined ? undefined : () => result.getScalingEfficiency?.()}
+        efficiency={
+          result.remainingAttributePoints === undefined
+            ? undefined
+            : () => result.getScalingEfficiency?.()
+        }
         value={getTotalDamageAttackPower(attackPower)}
         ineffective={ineffectiveAttackPowerTypes.some((attackPowerType) =>
           allDamageTypes.includes(attackPowerType),
@@ -359,7 +361,14 @@ const scalingColumns: WeaponTableColumnDef[] = allAttributes.map((attribute) => 
     </Typography>
   ),
   render([weapon, result]) {
-    return <ScalingRenderer weapon={weapon} upgradeLevel={result.upgradeLevel} attribute={attribute} efficiency={() => result.getScalingEfficiency?.(undefined, attribute)} />;
+    return (
+      <ScalingRenderer
+        weapon={weapon}
+        upgradeLevel={result.upgradeLevel}
+        attribute={attribute}
+        efficiency={() => result.getScalingEfficiency?.(undefined, attribute)}
+      />
+    );
   },
 }));
 
@@ -401,12 +410,7 @@ const weakRateReforgedColumns: WeaponTableColumnDef[] = allWeakRateTypes.map((ty
     </Typography>
   ),
   render([weapon]) {
-    return (
-      <WeakRateRenderer
-        weapon={weapon}
-        type={type}
-      />
-    );
+    return <WeakRateRenderer weapon={weapon} type={type} />;
   },
 }));
 
@@ -444,116 +448,77 @@ const miscColumns: WeaponTableColumnDef[] = [
     key: "crit",
     sortBy: "crit",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Critical Damage"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Critical Damage"}>
         Critical
       </Typography>
     ),
     render([weapon]) {
-      return (
-        <>{Math.round(weapon.crit + 100)}</>
-      );
+      return <>{Math.round(weapon.crit + 100)}</>;
     },
   },
   {
     key: "poise",
     sortBy: "poise",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Poise Damage"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Poise Damage"}>
         Poise
       </Typography>
     ),
     render([weapon]) {
-      return (
-        <>{Math.trunc(weapon.poise * 10)}</>
-      );
+      return <>{Math.trunc(weapon.poise * 10)}</>;
     },
   },
   {
     key: "stamDmg",
     sortBy: "stamDmg",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Stamina Damage"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Stamina Damage"}>
         Stamina
       </Typography>
     ),
     render([weapon]) {
-      return (
-        <>{Math.round(weapon.stamDmg / 10)}</>
-      );
+      return <>{Math.round(weapon.stamDmg / 10)}</>;
     },
   },
   {
     key: "weight",
     sortBy: "weight",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Weight"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Weight"}>
         Weight
       </Typography>
     ),
     render([weapon]) {
-      return (
-        <>{weapon.weight}</>
-      );
+      return <>{weapon.weight}</>;
     },
   },
   {
     key: "stamCost",
     sortBy: "stamCost",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Stamina Cost"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Stamina Cost"}>
         Stam.Cost
       </Typography>
     ),
     render([weapon]) {
-      return (
-        <>{Math.round(weapon.stamCost * 100)}%</>
-      );
+      return <>{Math.round(weapon.stamCost * 100)}%</>;
     },
   },
   {
     key: "bowDist",
     sortBy: "bowDist",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Range Modifier"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Range Modifier"}>
         Range
       </Typography>
     ),
     render([weapon]) {
-      return (
-        <BowDistRenderer
-          value={weapon.bowDist}
-        />
-      );
+      return <BowDistRenderer value={weapon.bowDist} />;
     },
   },
 ];
 
 const effectiveAttributeColumns: WeaponTableColumnDef[] = [
-
   {
     key: "effectiveCrit",
     sortBy: "effectiveCrit",
@@ -573,11 +538,7 @@ const effectiveAttributeColumns: WeaponTableColumnDef[] = [
       if (bonus === undefined) return <>—</>;
 
       return (
-        <span title={
-          "Base: " + base.toFixed(2) +
-          " | DEX multiplier: " +
-          bonus.toFixed(4) + "x"
-        }>
+        <span title={"Base: " + base.toFixed(2) + " | DEX multiplier: " + bonus.toFixed(4) + "x"}>
           {(base * bonus).toFixed(2)}
         </span>
       );
@@ -588,11 +549,7 @@ const effectiveAttributeColumns: WeaponTableColumnDef[] = [
     key: "effectivePoise",
     sortBy: "effectivePoise",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Effective Poise Rating (STR bonus)"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Effective Poise Rating (STR bonus)"}>
         Eff. Poise
       </Typography>
     ),
@@ -603,11 +560,7 @@ const effectiveAttributeColumns: WeaponTableColumnDef[] = [
       if (bonus === undefined) return <>—</>;
 
       return (
-        <span title={
-          "Base: " + base.toFixed(2) +
-          " | STR multiplier: " +
-          bonus.toFixed(4) + "x"
-        }>
+        <span title={"Base: " + base.toFixed(2) + " | STR multiplier: " + bonus.toFixed(4) + "x"}>
           {(base * bonus).toFixed(2)}
         </span>
       );
@@ -618,11 +571,7 @@ const effectiveAttributeColumns: WeaponTableColumnDef[] = [
     key: "effectiveStamCost",
     sortBy: "effectiveStamCost",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Effective Stamina Cost (DEX bonus)"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Effective Stamina Cost (DEX bonus)"}>
         Eff. Stam.Cost
       </Typography>
     ),
@@ -633,11 +582,7 @@ const effectiveAttributeColumns: WeaponTableColumnDef[] = [
       if (bonus === undefined) return <>—</>;
 
       return (
-        <span title={
-          "Base: " + base.toFixed(2) +
-          " | DEX multiplier: " +
-          bonus.toFixed(4) + "x"
-        }>
+        <span title={"Base: " + base.toFixed(2) + " | DEX multiplier: " + bonus.toFixed(4) + "x"}>
           {(base * bonus).toFixed(2)}%
         </span>
       );
@@ -650,28 +595,25 @@ const miscReforgedColumns: WeaponTableColumnDef[] = [
     key: "weightRate",
     sortBy: "weightRate",
     header: (
-      <Typography
-        component="span"
-        variant="subtitle2"
-        title={"Weight Rate"}
-      >
+      <Typography component="span" variant="subtitle2" title={"Weight Rate"}>
         Wgt.Rate
       </Typography>
     ),
     render([weapon]) {
-      return (
-        <>{weapon.weightRate}</>
-      );
+      return <>{weapon.weightRate}</>;
     },
   },
 ];
 
-const nextPointARColumns: WeaponTableColumnDef[] = allAttributes.map(attribute => ({
+const nextPointARColumns: WeaponTableColumnDef[] = allAttributes.map((attribute) => ({
   key: `${attribute}NextPointAR`,
   sortBy: `${attribute}NextPointAR`,
   header: (
-    <Typography component="span" variant="subtitle2"
-      title={`Next-point AR gain: ${getAttributeLabel(attribute)}`}>
+    <Typography
+      component="span"
+      variant="subtitle2"
+      title={`Next-point AR gain: ${getAttributeLabel(attribute)}`}
+    >
       {getShortAttributeLabel(attribute)}
     </Typography>
   ),
@@ -680,12 +622,19 @@ const nextPointARColumns: WeaponTableColumnDef[] = allAttributes.map(attribute =
     if (!info) return <>—</>;
     const signed = (value: number, decimals: number) =>
       (value > 0 ? "+" : "") + value.toFixed(decimals);
-    const budgetNote = result.remainingAttributePoints === 0 ? "\nNo remaining budget points; gain is hypothetical if a point is freed." : "";
-    const title = info.atLimit ? "Attribute is already at 99." :
-      `${getAttributeLabel(attribute)} ${info.level} → ${info.level + 1}\n` +
-      `Unrounded total AR gain: ${signed(info.gain, 4)}\n` +
-      `Displayed total AR gain: ${signed(info.displayedGain, 0)}` +
-      (info.requirementMet ? "\nMeets a previously unmet weapon requirement; gain may include removal of a penalty." : "") + budgetNote;
+    const budgetNote =
+      result.remainingAttributePoints === 0
+        ? "\nNo remaining budget points; gain is hypothetical if a point is freed."
+        : "";
+    const title = info.atLimit
+      ? "Attribute is already at 99."
+      : `${getAttributeLabel(attribute)} ${info.level} → ${info.level + 1}\n` +
+        `Unrounded total AR gain: ${signed(info.gain, 4)}\n` +
+        `Displayed total AR gain: ${signed(info.displayedGain, 0)}` +
+        (info.requirementMet
+          ? "\nMeets a previously unmet weapon requirement; gain may include removal of a penalty."
+          : "") +
+        budgetNote;
     return (
       <span title={title} style={{ fontVariantNumeric: "tabular-nums" }}>
         {info.atLimit ? "—" : signed(info.gain, 2)}
@@ -693,12 +642,21 @@ const nextPointARColumns: WeaponTableColumnDef[] = allAttributes.map(attribute =
     );
   },
 }));
-const insightColumns: WeaponTableColumnDef[] = metricDefinitions.map(([key,label,title]) => ({
-  key, sortBy: key,
-  header: <Typography component="span" variant="subtitle2" title={title}>{label}</Typography>,
+const insightColumns: WeaponTableColumnDef[] = metricDefinitions.map(([key, label, title]) => ({
+  key,
+  sortBy: key,
+  header: (
+    <Typography component="span" variant="subtitle2" title={title}>
+      {label}
+    </Typography>
+  ),
   render(row) {
-    const value=insightMetric(row,key);
-    return <span title={title}>{value===undefined?"—":value.toFixed(2)+(key==="scalingSaturation"?"%":"")}</span>;
+    const value = insightMetric(row, key);
+    return (
+      <span title={title}>
+        {value === undefined ? "—" : value.toFixed(2) + (key === "scalingSaturation" ? "%" : "")}
+      </span>
+    );
   },
 }));
 interface WeaponTableColumnsOptions {
@@ -725,10 +683,12 @@ export default function getWeaponTableColumns({
   spellScaling,
 }: WeaponTableColumnsOptions): WeaponTableColumnGroupDef[] {
   const includedStatusTypes = allStatusTypes.filter((statusType) =>
-    attackPowerTypes.has(statusType)
+    attackPowerTypes.has(statusType),
   );
-  const includedWeakRateTypes = allWeakRateTypes.filter((weakRateType) =>
-    weakRateTypes.has(weakRateType) && !enemyTypeLabelFuncByRegulation[regulationVersionName](weakRateType).includes("unused")
+  const includedWeakRateTypes = allWeakRateTypes.filter(
+    (weakRateType) =>
+      weakRateTypes.has(weakRateType) &&
+      !enemyTypeLabelFuncByRegulation[regulationVersionName](weakRateType).includes("unused"),
   );
 
   let spellScalingColumnGroup: WeaponTableColumnGroupDef | undefined;
@@ -762,34 +722,46 @@ export default function getWeaponTableColumns({
     ...(spellScalingColumnGroup ? [spellScalingColumnGroup] : []),
     splitDamage
       ? {
-        key: "attack",
-        sx: {
-          width: ((showBaseDamage ? 85 : 40) + (showScalingAsPercent ? 22 : 0)) * (allDamageTypes.length + 1) + 27,
-        },
-        header: "Attack Power",
-        columns: [
-          ...allDamageTypes.map((damageType) => (showBaseDamage ? (showScalingAsPercent ? scalingPercentWithBaseColumns : attackWithBaseColumns) : (showScalingAsPercent ? scalingPercentColumns : attackColumns))[damageType]),
-          ...(showScalingAsPercent && !showBaseDamage ? [] : [totalSplitAttackPowerColumn]),
-        ],
-      }
+          key: "attack",
+          sx: {
+            width:
+              ((showBaseDamage ? 85 : 40) + (showScalingAsPercent ? 22 : 0)) *
+                (allDamageTypes.length + 1) +
+              27,
+          },
+          header: "Attack Power",
+          columns: [
+            ...allDamageTypes.map(
+              (damageType) =>
+                (showBaseDamage
+                  ? showScalingAsPercent
+                    ? scalingPercentWithBaseColumns
+                    : attackWithBaseColumns
+                  : showScalingAsPercent
+                  ? scalingPercentColumns
+                  : attackColumns)[damageType],
+            ),
+            ...(showScalingAsPercent && !showBaseDamage ? [] : [totalSplitAttackPowerColumn]),
+          ],
+        }
       : {
-        key: "attack",
-        sx: {
-          width: 128,
+          key: "attack",
+          sx: {
+            width: 128,
+          },
+          columns: [totalAttackPowerColumn],
         },
-        columns: [totalAttackPowerColumn],
-      },
     ...(includedStatusTypes.length > 0
       ? [
-        {
-          key: "statusEffects",
-          sx: {
-            width: Math.max(40 * includedStatusTypes.length + 21, 141),
+          {
+            key: "statusEffects",
+            sx: {
+              width: Math.max(40 * includedStatusTypes.length + 21, 141),
+            },
+            header: "Status Effects",
+            columns: includedStatusTypes.map((statusType) => attackColumns[statusType]),
           },
-          header: "Status Effects",
-          columns: includedStatusTypes.map((statusType) => attackColumns[statusType]),
-        },
-      ]
+        ]
       : []),
     {
       key: "scaling",
@@ -799,7 +771,12 @@ export default function getWeaponTableColumns({
       header: "Attribute Scaling",
       columns: numericalScaling ? numericalScalingColumns : scalingColumns,
     },
-    { key: "insightMetrics", header: "Weapon Efficiency & Potential", sx: {width:100*insightColumns.length+27}, columns:insightColumns },
+    {
+      key: "insightMetrics",
+      header: "Weapon Efficiency & Potential",
+      sx: { width: 100 * insightColumns.length + 27 },
+      columns: insightColumns,
+    },
     {
       key: "nextPointAR",
       header: "Next-point AR gain",
@@ -820,29 +797,36 @@ export default function getWeaponTableColumns({
         width: 72 * miscColumns.length + 21,
       },
       header: "Other Properties",
-      columns: [ ...miscColumns, ...(regulationVersionName == "reforged" ? [...miscReforgedColumns] : []) ],
+      columns: [
+        ...miscColumns,
+        ...(regulationVersionName == "reforged" ? [...miscReforgedColumns] : []),
+      ],
     },
-    ...(regulationVersionName === "reforged" ? [
-      {
-        key: "effectiveAttributes",
-        header: "Effective Weapon Properties",
-        sx: {
-          width: 110 * effectiveAttributeColumns.length + 21,
-        },
-        columns: effectiveAttributeColumns,
-      },
-    ] : []),
-    ...(includedWeakRateTypes.length > 0 ?
-      [
-        {
-          key: "weakRate",
-          sx: {
-            width: 72 * includedWeakRateTypes.length + 21,
+    ...(regulationVersionName === "reforged"
+      ? [
+          {
+            key: "effectiveAttributes",
+            header: "Effective Weapon Properties",
+            sx: {
+              width: 110 * effectiveAttributeColumns.length + 21,
+            },
+            columns: effectiveAttributeColumns,
           },
-          header: "Enemy Type Damage",
-          columns: includedWeakRateTypes.map((weakRateType) => weakRateColumnsByRegulation[regulationVersionName][weakRateType]),
-        }
-      ]
+        ]
+      : []),
+    ...(includedWeakRateTypes.length > 0
+      ? [
+          {
+            key: "weakRate",
+            sx: {
+              width: 72 * includedWeakRateTypes.length + 21,
+            },
+            header: "Enemy Type Damage",
+            columns: includedWeakRateTypes.map(
+              (weakRateType) => weakRateColumnsByRegulation[regulationVersionName][weakRateType],
+            ),
+          },
+        ]
       : []),
     {
       key: "guardCutRate",
@@ -850,7 +834,10 @@ export default function getWeaponTableColumns({
         width: 54 * (allAttackPowerTypes.length + 1) + 27,
       },
       header: "Guard Properties",
-      columns: [stabilityColumn, ...allAttackPowerTypes.map((damageType) => (cutRateColumns)[damageType])],
+      columns: [
+        stabilityColumn,
+        ...allAttackPowerTypes.map((damageType) => cutRateColumns[damageType]),
+      ],
     },
     {
       key: "nameEnd",

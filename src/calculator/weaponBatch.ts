@@ -1,5 +1,9 @@
 import type { InvestmentPriority } from "./jointInvestment.ts";
-import getWeaponAttack, { type Attributes, type Weapon, type WeaponAttackResult } from "./calculator.ts";
+import getWeaponAttack, {
+  type Attributes,
+  type Weapon,
+  type WeaponAttackResult,
+} from "./calculator.ts";
 
 export interface AttackScenario {
   attributes: Attributes;
@@ -19,13 +23,39 @@ export interface AttackScenario {
 }
 
 export function attackOptions(weapon: Weapon, scenario: AttackScenario) {
-  const { attributes, investedAttributes, remainingAttributePoints, investmentPriority, runeBonuses, startingMinimums, investmentOverBudget, twoHanding, regularUpgradeLevel, specialUpgradeLevel, maxSpecialUpgradeLevel,
-    disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty } = scenario;
-  return {
-    weapon, attributes, investedAttributes, remainingAttributePoints, investmentPriority, runeBonuses, startingMinimums, investmentOverBudget, twoHanding, disableTwoHandingAttackPowerBonus, includeArcaneBonus,
+  const {
+    attributes,
+    investedAttributes,
+    remainingAttributePoints,
+    investmentPriority,
+    runeBonuses,
+    startingMinimums,
+    investmentOverBudget,
+    twoHanding,
+    regularUpgradeLevel,
+    specialUpgradeLevel,
+    maxSpecialUpgradeLevel,
+    disableTwoHandingAttackPowerBonus,
+    includeArcaneBonus,
     ineffectiveAttributePenalty,
-    upgradeLevel: weapon.attack.length - 1 === maxSpecialUpgradeLevel
-      ? specialUpgradeLevel : Math.min(regularUpgradeLevel, weapon.attack.length - 1),
+  } = scenario;
+  return {
+    weapon,
+    attributes,
+    investedAttributes,
+    remainingAttributePoints,
+    investmentPriority,
+    runeBonuses,
+    startingMinimums,
+    investmentOverBudget,
+    twoHanding,
+    disableTwoHandingAttackPowerBonus,
+    includeArcaneBonus,
+    ineffectiveAttributePenalty,
+    upgradeLevel:
+      weapon.attack.length - 1 === maxSpecialUpgradeLevel
+        ? specialUpgradeLevel
+        : Math.min(regularUpgradeLevel, weapon.attack.length - 1),
   };
 }
 

@@ -1,11 +1,22 @@
-import { canUndoAllocation, makeOptimizationUndo, sameAllocation, type OptimizationUndo } from "../calculator/optimizerUndo.ts";
+import {
+  canUndoAllocation,
+  makeOptimizationUndo,
+  sameAllocation,
+  type OptimizationUndo,
+} from "../calculator/optimizerUndo.ts";
 import { useEffect, useMemo, useState } from "react";
 import { type Attribute, type Attributes, WeaponType } from "../calculator/calculator.ts";
 import type { SortBy } from "../search/sortWeapons.ts";
 import type { RegulationVersionName } from "./regulationVersions.tsx";
 import { dlcWeaponTypes } from "./uiUtils.ts";
 import { type WeaponOption } from "./WeaponPicker.tsx";
-import { investmentMinimums, maxInvestedAttribute, normalizeInvestment, validOptimizerAllocation, type AttributeInvestment } from "../calculator/attributeInvestment.ts";
+import {
+  investmentMinimums,
+  maxInvestedAttribute,
+  normalizePlayerInvestment,
+  validOptimizerAllocation,
+  type AttributeInvestment,
+} from "../calculator/attributeInvestment.ts";
 import { clearSharedConfig, importSharedConfig, sanitizeAppSettings } from "./shareSettings.ts";
 import { readJSON, writeSetting } from "./settingsValidation.ts";
 
@@ -57,7 +68,7 @@ interface UpdateAppState extends AppState {
 
 const defaultAppState: AppState = {
   regulationVersionName: "reforged",
-  attributeInvestment: normalizeInvestment(undefined),
+  attributeInvestment: normalizePlayerInvestment(undefined),
   attributes: {
     str: 30,
     dex: 30,
@@ -80,7 +91,7 @@ const defaultAppState: AppState = {
   sortBy: "totalAttack",
   reverse: false,
   selectedWeapons: [],
-  ghPages: false
+  ghPages: false,
 };
 
 /**
@@ -88,15 +99,26 @@ const defaultAppState: AppState = {
  */
 function getInitialAppState() {
   const stored = sanitizeAppSettings(readJSON("appState"));
-  const appState = { ...defaultAppState, ...stored, attributes: { ...defaultAppState.attributes, ...stored.attributes } };
+  const appState = {
+    ...defaultAppState,
+    ...stored,
+    attributes: { ...defaultAppState.attributes, ...stored.attributes },
+  };
   const parts = window.location.pathname.split("/").filter(Boolean);
   appState.ghPages = parts[0] === "elden-ring-weapon-calculator";
   const shared = importSharedConfig();
-  return shared ? { ...appState, attributeInvestment: normalizeInvestment(undefined), ...shared, attributes: { ...appState.attributes, ...shared.attributes } } : appState;
+  return shared
+    ? {
+        ...appState,
+        attributeInvestment: normalizePlayerInvestment(undefined),
+        ...shared,
+        attributes: { ...appState.attributes, ...shared.attributes },
+      }
+    : appState;
 }
 
 function onAppStateChanged(appState: AppState) {
-  const stored={...appState};
+  const stored = { ...appState };
   delete stored.optimizationUndo;
   writeSetting("appState", JSON.stringify(stored));
   clearSharedConfig();
@@ -122,24 +144,60 @@ export default function useAppState() {
           ...prevAppState,
           optimizationUndo: undefined,
           attributes: {
-  ...prevAppState.attributes,
-  [attribute]: Number.isFinite(value) ? Math.max(investmentMinimums(prevAppState.attributeInvestment)[attribute], Math.min(maxInvestedAttribute(prevAppState.attributes, prevAppState.attributeInvestment, attribute), Math.trunc(value))) : prevAppState.attributes[attribute],
-},
+            ...prevAppState.attributes,
+            [attribute]: Number.isFinite(value)
+              ? Math.max(
+                  investmentMinimums(prevAppState.attributeInvestment)[attribute],
+                  Math.min(
+                    maxInvestedAttribute(
+                      prevAppState.attributes,
+                      prevAppState.attributeInvestment,
+                      attribute,
+                    ),
+                    Math.trunc(value),
+                  ),
+                )
+              : prevAppState.attributes[attribute],
+          },
         }));
       },
       applyOptimizedAttributes(stats) {
-        setAppState(prev => validOptimizerAllocation(stats, prev.attributeInvestment)&&!sameAllocation(prev.attributes,stats)
-          ? { ...prev, attributes: {...stats}, optimizationUndo: makeOptimizationUndo(prev.attributes,stats) } : prev);
+        setAppState((prev) =>
+          validOptimizerAllocation(stats, prev.attributeInvestment) &&
+          !sameAllocation(prev.attributes, stats)
+            ? {
+                ...prev,
+                attributes: { ...stats },
+                optimizationUndo: makeOptimizationUndo(prev.attributes, stats),
+              }
+            : prev,
+        );
       },
       undoOptimization() {
-        setAppState(prev => canUndoAllocation(prev.optimizationUndo,prev.attributes,prev.attributeInvestment)&&prev.optimizationUndo
-          ? { ...prev, attributes:{...prev.optimizationUndo.before}, optimizationUndo:undefined } : prev);
+        setAppState((prev) =>
+          canUndoAllocation(prev.optimizationUndo, prev.attributes, prev.attributeInvestment) &&
+          prev.optimizationUndo
+            ? {
+                ...prev,
+                attributes: { ...prev.optimizationUndo.before },
+                optimizationUndo: undefined,
+              }
+            : prev,
+        );
       },
       setAttributeInvestment(value) {
-        setAppState(prev => ({ ...prev, attributeInvestment: normalizeInvestment(value), optimizationUndo:undefined }));
+        setAppState((prev) => ({
+          ...prev,
+          attributeInvestment: normalizePlayerInvestment(value),
+          optimizationUndo: undefined,
+        }));
       },
       resetOffensiveAttributes() {
-        setAppState(prev => ({ ...prev, attributes: investmentMinimums(prev.attributeInvestment), optimizationUndo:undefined }));
+        setAppState((prev) => ({
+          ...prev,
+          attributes: investmentMinimums(prev.attributeInvestment),
+          optimizationUndo: undefined,
+        }));
       },
       setTwoHanding(twoHanding) {
         setAppState((prevAppState) => ({ ...prevAppState, twoHanding }));
@@ -196,5 +254,16 @@ export default function useAppState() {
     [],
   );
 
-  return useMemo(() => ({ ...appState, ...changeHandlers, canUndoOptimization:canUndoAllocation(appState.optimizationUndo,appState.attributes,appState.attributeInvestment) }), [appState, changeHandlers]);
+  return useMemo(
+    () => ({
+      ...appState,
+      ...changeHandlers,
+      canUndoOptimization: canUndoAllocation(
+        appState.optimizationUndo,
+        appState.attributes,
+        appState.attributeInvestment,
+      ),
+    }),
+    [appState, changeHandlers],
+  );
 }

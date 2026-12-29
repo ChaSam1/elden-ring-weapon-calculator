@@ -3,7 +3,11 @@ import { type WeaponTableRowData } from "../app/weaponTable/WeaponTable.tsx";
 import { type Attribute, AttackPowerType } from "../calculator/calculator.ts";
 import { WeakRateType } from "../calculator/weakRates.ts";
 
-import { insightMetric, isInsightMetric, type InsightMetric } from "../app/weaponTable/weaponInsights.ts";
+import {
+  insightMetric,
+  isInsightMetric,
+  type InsightMetric,
+} from "../app/weaponTable/weaponInsights.ts";
 export type SortBy =
   | InsightMetric
   | "name"
@@ -39,7 +43,7 @@ export function sortWeapons(
   secondary?: SecondarySort,
 ): WeaponTableRowData[] {
   const getSortValueFor = (sortBy: SortBy): ((row: WeaponTableRowData) => number | string) => {
-    if (isInsightMetric(sortBy)) return row => -(insightMetric(row,sortBy) ?? -Infinity);
+    if (isInsightMetric(sortBy)) return (row) => -(insightMetric(row, sortBy) ?? -Infinity);
     if (sortBy === "name") {
       return ([weapon]) => `${weapon.weaponName},${weapon.affinityId.toString().padStart(4, "0")}`;
     }
@@ -50,20 +54,17 @@ export function sortWeapons(
 
     if (sortBy === "effectivePoise") {
       return ([weapon, result]) =>
-        -(weapon.poise * 10 *
-          (result.attributeBonusMultipliers?.poise ?? 1));
+        -(weapon.poise * 10 * (result.attributeBonusMultipliers?.poise ?? 1));
     }
 
     if (sortBy === "effectiveCrit") {
       return ([weapon, result]) =>
-        -((weapon.crit + 100) *
-          (result.attributeBonusMultipliers?.critical ?? 1));
+        -((weapon.crit + 100) * (result.attributeBonusMultipliers?.critical ?? 1));
     }
 
     if (sortBy === "effectiveStamCost") {
       return ([weapon, result]) =>
-        -(weapon.stamCost * 100 *
-          (result.attributeBonusMultipliers?.staminaCost ?? 1));
+        -(weapon.stamCost * 100 * (result.attributeBonusMultipliers?.staminaCost ?? 1));
     }
 
     if (sortBy === "poise") {
@@ -91,7 +92,7 @@ export function sortWeapons(
     }
 
     if (sortBy === "bowDist") {
-      return ([weapon]) => weapon.bowDist == -1 ? 999999 : -weapon.bowDist;
+      return ([weapon]) => (weapon.bowDist == -1 ? 999999 : -weapon.bowDist);
     }
 
     if (sortBy === "stability") {
@@ -138,14 +139,21 @@ export function sortWeapons(
   if (rows.length < 2) return [...rows];
   const primary = getSortValueFor(sortBy);
   const tie = secondary && secondary.key !== sortBy ? getSortValueFor(secondary.key) : undefined;
-  const compare = (a: number | string, b: number | string) => a === b ? 0 : a > b ? 1 : a < b ? -1 : 0;
+  const compare = (a: number | string, b: number | string) =>
+    a === b ? 0 : a > b ? 1 : a < b ? -1 : 0;
   // Compute primary keys once, and secondary keys only for rows that actually tie.
-  const decorated = rows.map(row => ({ row, primary: primary(row), secondary: undefined as number | string | undefined }));
-  return decorated.sort((a, b) => {
-    const order = compare(a.primary, b.primary) * (reverse ? -1 : 1);
-    if (order || !tie) return order;
-    a.secondary ??= tie(a.row);
-    b.secondary ??= tie(b.row);
-    return compare(a.secondary, b.secondary) * (secondary?.reverse ? -1 : 1);
-  }).map(entry => entry.row);
+  const decorated = rows.map((row) => ({
+    row,
+    primary: primary(row),
+    secondary: undefined as number | string | undefined,
+  }));
+  return decorated
+    .sort((a, b) => {
+      const order = compare(a.primary, b.primary) * (reverse ? -1 : 1);
+      if (order || !tie) return order;
+      a.secondary ??= tie(a.row);
+      b.secondary ??= tie(b.row);
+      return compare(a.secondary, b.secondary) * (secondary?.reverse ? -1 : 1);
+    })
+    .map((entry) => entry.row);
 }

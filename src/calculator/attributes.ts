@@ -12,7 +12,10 @@ export const minimumAttributes: Attributes = {
 };
 
 // Entered stats already include active rune levels. These are not transferable.
-export function runeAttributeMinimums(runes?: Attributes, base: Attributes = minimumAttributes): Attributes {
+export function runeAttributeMinimums(
+  runes?: Attributes,
+  base: Attributes = minimumAttributes,
+): Attributes {
   const floors = { ...base };
   for (const a of allAttributes) floors[a] += runes?.[a] ?? 0;
   return floors;

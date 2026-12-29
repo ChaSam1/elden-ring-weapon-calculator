@@ -18,7 +18,9 @@ function AffinityPicker({ affinityOptions, selectedAffinityIds, onAffinityIdsCha
     return (
       <FormControlLabel
         key={affinityId}
-        title={help(`Include ${text} weapons in the affinity filter. With no affinities checked, all affinities are eligible.`)}
+        title={help(
+          `Include ${text} weapons in the affinity filter. With no affinities checked, all affinities are eligible.`,
+        )}
         label={
           <Box
             display="inline-grid"
@@ -56,7 +58,13 @@ function AffinityPicker({ affinityOptions, selectedAffinityIds, onAffinityIdsCha
 
   return (
     <Box display="grid" sx={{ gap: 1 }}>
-      <Typography component="h2" variant="h6" title={help("Filter by weapon infusion. If no affinities are checked, all affinities are eligible. Explicit weapon selections have special filtering rules.")}>
+      <Typography
+        component="h2"
+        variant="h6"
+        title={help(
+          "Filter by weapon infusion. If no affinities are checked, all affinities are eligible. Explicit weapon selections have special filtering rules.",
+        )}
+      >
         Affinity
       </Typography>
 
