@@ -217,7 +217,7 @@ export function MultiWeaponClassComparison({ request }: { request: MultiWeaponRe
                   {statusMetricEntries.map(([, key, label]) =>
                     w.optimal[key] === undefined
                       ? null
-                      : ` · ${label} ${w.optimal[key]?.toFixed(2)}`,
+                      : ` · ${label} ${(w.nativeOptimal ?? w.optimal)[key]?.toFixed(2)}`,
                   )}{" "}
                   · Potential {w.performance.toFixed(2)}% · Change {signed(w.gain)}
                 </Typography>

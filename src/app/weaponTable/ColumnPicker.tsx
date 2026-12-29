@@ -999,7 +999,6 @@ export const ColumnPicker = memo(function ColumnPicker({
             {allIds.filter((id) => layout.frozen.includes(id) && !hidden.has(id)).length} frozen
           </Typography>
           <Button
-            variant="contained"
             title={help("Close the dialog; changes are already saved.")}
             onClick={() => setOpen(false)}
           >

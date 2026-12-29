@@ -18,7 +18,12 @@ import {
 } from "./attributeInvestment.ts";
 import { attackOptions, type AttackScenario } from "./weaponBatch.ts";
 import { startingClasses } from "./startingClasses.ts";
-import { normalizeReturns, returnUtility } from "./investmentEfficiency.ts";
+import {
+  balancedStatusScore,
+  isStatusOnly,
+  normalizeReturns,
+  returnUtility,
+} from "./investmentEfficiency.ts";
 import {
   statusMetrics,
   statusMetricEntries,
@@ -47,6 +52,8 @@ export interface OptimizerResult {
   minimums: Attributes;
   current: OptimizerMetrics;
   optimal: OptimizerMetrics;
+  nativeCurrent?: OptimizerMetrics;
+  nativeOptimal?: OptimizerMetrics;
   priority: InvestmentPriority;
   useAR: boolean;
   useSpell: boolean;
@@ -57,7 +64,7 @@ export interface OptimizerResult {
   efficiency?: number;
   paidPoints: number;
   budget: number;
-  method: "dynamic programming" | "exhaustive search";
+  method: "dynamic programming" | "exhaustive search" | "bounded balance search";
   checked: number;
 }
 export type OptimizerResponse =
@@ -70,9 +77,13 @@ const sameStats = (a: Attributes, b: Attributes) => allAttributes.every((k) => a
 const sum = (stats: Attributes) => allAttributes.reduce((n, a) => n + stats[a], 0);
 const distance = (a: Attributes, b: Attributes) =>
   allAttributes.reduce((n, k) => n + Math.abs(a[k] - b[k]), 0);
-export function optimizerMetrics(weapon: Weapon, result: WeaponAttackResult): OptimizerMetrics {
+export function optimizerMetrics(
+  weapon: Weapon,
+  result: WeaponAttackResult,
+  effective = true,
+): OptimizerMetrics {
   return {
-    ...statusMetrics(weapon, result),
+    ...statusMetrics(weapon, result, effective),
     ar: allDamageTypes.reduce<number>((n, t) => n + (result.attackPower[t] ?? 0), 0),
     ...(weapon.sorceryTool ? { sorcery: result.spellScaling[AttackPowerType.MAGIC] ?? 0 } : {}),
     ...(weapon.incantationTool
@@ -142,6 +153,12 @@ export function optimizeAttributes(
 ): OptimizerResult {
   const result = optimizeAllocation(request, progress, false);
   if (request.investment.strategy !== "efficient") return result;
+  if (isStatusOnly(result)) {
+    return {
+      ...result,
+      maximum: { stats: result.stats, paidPoints: result.paidPoints, metrics: result.optimal },
+    };
+  }
   const maximum = optimizeAllocation(
     { ...request, investment: { ...request.investment, strategy: "maximum" } },
     (n) => progress(result.checked + n),
@@ -176,9 +193,13 @@ function optimizeAllocation(
       skipScalingEfficiency: true,
     });
   const baseline = evaluate(currentStats);
-  const statusMode =
-    (investment.priority === "status" || investment.priority === "arStatus") &&
-    !!objectiveAvailability(weapon, baseline).status;
+  const availability = objectiveAvailability(weapon, baseline);
+  const statusMode = selectedChannels(
+    investment.priority,
+    availability.ar,
+    availability.spell,
+    !!availability.status,
+  ).useStatus;
   const objective = makeOptimizerObjective(
     weapon,
     baseline,
@@ -227,10 +248,17 @@ function optimizeAllocation(
   if (floorResult.ineffectiveAttributes.length)
     throw new InfeasibleClassError("No legal requirement-satisfying minimum allocation.");
   const efficient = investment.strategy === "efficient";
+  const combined = efficient && objective.useAR && objective.useStatus;
+  const combinedFloor = optimizerMetrics(weapon, floorResult);
+  const combinedReference = combined
+    ? optimizerMetrics(weapon, evaluate({ str: 99, dex: 99, int: 99, fai: 99, arc: 99 }))
+    : combinedFloor;
   const thresholds = normalizeReturns(investment.returns);
   const score = (r: WeaponAttackResult, stats: Attributes) => {
     const metrics = optimizerMetrics(weapon, r);
-    const value = efficient
+    const value = combined
+      ? balancedStatusScore(metrics, combinedFloor, combinedReference)
+      : efficient && !isStatusOnly(objective)
       ? returnUtility(metrics, objective, thresholds) - (sum(stats) - sum(floors))
       : objective.score(metrics);
     if (!Number.isFinite(value)) throw Error("Invalid scaling data for this weapon.");
@@ -245,8 +273,13 @@ function optimizeAllocation(
         ((t === AttackPowerType.MAGIC && weapon.sorceryTool) ||
           (t === AttackPowerType.HOLY && weapon.incantationTool))),
   );
+  const separableDamage = relevant.every(
+    (t) => !Object.keys(weapon.attackElementInfluence?.[t] ?? {}).length,
+  );
+  const conditional = combined && separableDamage;
   const additive =
-    relevant.every((t) => !Object.keys(weapon.attackElementInfluence?.[t] ?? {}).length) &&
+    !combined &&
+    separableDamage &&
     (!objective.useStatus ||
       statusIsAdditive(weapon, options.upgradeLevel, scenario.includeArcaneBonus));
   type Candidate = { stats: Attributes; score: number };
@@ -315,6 +348,74 @@ function optimizeAllocation(
       throw Error("Additive model verification failed at the current allocation.");
     // At most the budget, not necessarily every point if extra points do not help.
     for (const states of dp.values()) for (const c of states) record(c);
+  } else if (conditional) {
+    // With Arcane fixed, native status and damage contributions are additive.
+    // Independent suffix maxima give a conservative bound for every channel.
+    const keys: (keyof OptimizerMetrics)[] = [
+      "ar",
+      ...statusMetricEntries
+        .map(([, key]) => key)
+        .filter((key) => combinedFloor[key] !== undefined),
+    ];
+    const vector = (stats: Attributes) => {
+      const m = optimizerMetrics(weapon, evaluate(stats));
+      return keys.map((key) => m[key] ?? 0);
+    };
+    const rank = (values: number[]) => {
+      const m: OptimizerMetrics = { ar: values[0] };
+      keys.forEach((key, i) => {
+        m[key] = values[i];
+      });
+      return balancedStatusScore(m, combinedFloor, combinedReference);
+    };
+    const arcLimit = Math.min(extra, upper.arc - min.arc);
+    for (let arc = 0; arc <= arcLimit; arc++) {
+      const stats = { ...min, arc: min.arc + arc };
+      const budgetLeft = extra - arc;
+      const baseVector = vector(stats);
+      const axes = allAttributes
+        .filter((a) => a !== "arc" && upper[a] > min[a])
+        .map((a) => ({
+          a,
+          gains: Array.from({ length: Math.min(budgetLeft, upper[a] - min[a]) + 1 }, (_, k) =>
+            vector({ ...stats, [a]: min[a] + k }).map((v, j) => v - baseVector[j]),
+          ),
+        }))
+        .filter(({ gains }) => gains.some((v) => v.some((x) => Math.abs(x) > EPS)));
+      const suffix: number[][][] = Array.from({ length: axes.length + 1 }, () => []);
+      suffix[axes.length] = Array.from({ length: budgetLeft + 1 }, () => keys.map(() => 0));
+      for (let i = axes.length - 1; i >= 0; i--) {
+        suffix[i] = Array.from({ length: budgetLeft + 1 }, (_, left) =>
+          keys.map((_, j) => {
+            let hi = -Infinity;
+            for (let k = 0; k < axes[i].gains.length && k <= left; k++)
+              hi = Math.max(hi, axes[i].gains[k][j] + suffix[i + 1][left - k][j]);
+            return hi;
+          }),
+        );
+      }
+      const visit = (i: number, left: number, values: number[]) => {
+        tick();
+        const bound = rank(values.map((v, j) => v + suffix[i][left][j] + 1e-7));
+        if (best && bound < best.score - EPS) return;
+        if (i === axes.length) {
+          if (!best || rank(values) >= best.score - 1e-7)
+            record({ stats: { ...stats }, score: score(evaluate(stats), stats) });
+          return;
+        }
+        const { a, gains } = axes[i];
+        for (let k = Math.min(left, gains.length - 1); k >= 0; k--) {
+          stats[a] = min[a] + k;
+          visit(
+            i + 1,
+            left - k,
+            values.map((v, j) => v + gains[k][j]),
+          );
+        }
+        stats[a] = min[a];
+      };
+      visit(0, budgetLeft, baseVector);
+    }
   } else {
     // Exact engine evaluations for nonlinear influence clamps. Run only inside the
     // dedicated cancellable worker; avoid main-thread fallback for long searches.
@@ -395,6 +496,8 @@ function optimizeAllocation(
     minimums: min,
     current: objective.current,
     optimal,
+    nativeCurrent: optimizerMetrics(weapon, baseline, false),
+    nativeOptimal: optimizerMetrics(weapon, final, false),
     priority: objective.priority,
     useAR: objective.useAR,
     useSpell: objective.useSpell,
@@ -404,7 +507,11 @@ function optimizeAllocation(
     efficiency: efficient || !currentLegal ? undefined : 100 / (1 + Math.max(0, gain) / 100),
     paidPoints: sum(best.stats) - sum(floors),
     budget,
-    method: additive ? "dynamic programming" : "exhaustive search",
+    method: additive
+      ? "dynamic programming"
+      : conditional
+      ? "bounded balance search"
+      : "exhaustive search",
     checked,
   };
 }

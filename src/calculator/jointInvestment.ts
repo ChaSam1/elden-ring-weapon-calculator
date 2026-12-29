@@ -16,12 +16,11 @@ export const priorityLabels: Record<InvestmentPriority, string> = {
   ar: "AR priority",
   spell: "Spell scaling priority",
   status: "Status buildup",
-  arStatus: "AR + status buildup",
+  arStatus: "Status buildup",
 };
 export function normalizePriority(value: unknown): InvestmentPriority {
-  return value === "ar" || value === "spell" || value === "status" || value === "arStatus"
-    ? value
-    : "equal";
+  if (value === "status") return "arStatus"; // Migrate the retired pure-status selection.
+  return value === "ar" || value === "spell" || value === "arStatus" ? value : "equal";
 }
 export function availablePriority(
   priority: InvestmentPriority,
@@ -126,8 +125,11 @@ export function makeJointInvestment(options: Options) {
     const groups: number[] = [];
     if (useAR) groups.push(totalAR(r));
     if (useSpell) groups.push(mean(spellTypes.map((t) => r.spellScaling[t] ?? 0)));
-    if (useStatus) groups.push(mean(buildupTypes.map((t) => r.attackPower[t] ?? 0)));
-    return mean(groups);
+    if (useStatus)
+      groups.push(
+        mean(buildupTypes.map((t) => r.effectiveStatusBuildup?.[t] ?? r.attackPower[t] ?? 0)) / 0.5,
+      );
+    return useAR && useStatus ? groups.reduce((n, value) => n + value, 0) : mean(groups);
   }
   const baseUtility = utility(current);
   function objective(r: WeaponAttackResult) {
@@ -318,7 +320,10 @@ export function makeJointInvestment(options: Options) {
           " · " +
           (statusMetricEntries.find(([type]) => type === t)?.[2] ?? t) +
           ": " +
-          sign((c.result.attackPower[t] ?? 0) - (current.attackPower[t] ?? 0)),
+          sign(
+            (c.result.effectiveStatusBuildup?.[t] ?? c.result.attackPower[t] ?? 0) -
+              (current.effectiveStatusBuildup?.[t] ?? current.attackPower[t] ?? 0),
+          ),
       )
       .join("")}\nObjective: ${sign(c.score)} units (${sign(c.rate)} per move); ${
       c.depth
@@ -362,7 +367,7 @@ export function makeJointInvestment(options: Options) {
       : type !== undefined
       ? (metric === "spell" ? bySpell : byDamage).get(type)
       : undefined;
-    const candidate = attribute || type !== undefined ? ranked?.candidate : byAR;
+    const candidate = attribute || type !== undefined ? ranked?.candidate : useStatus ? best : byAR;
     const title =
       `${label} — joint investment guidance\n${remaining} point(s) available. ${
         belowFloor
@@ -379,12 +384,16 @@ export function makeJointInvestment(options: Options) {
       (best
         ? `\n\nBest overall plan found:\n${plan(best)}`
         : "\nNo improving legal allocation found within the search.") +
-      "\n\nColours use unrounded numerical gain per move: green ≥2, yellow ≥1 and below 2, orange above 0 and below 1. Grey means no improving plan found, not necessarily a hard cap. Combined objectives average their selected numerical channels; dual casting and multiple statuses are averaged within their channel. One move spends or transfers one point. The bounded five-move search is guidance, not a proof of global optimality.";
+      "\n\nColours use unrounded numerical gain per move: green ≥2, yellow ≥1 and below 2, orange above 0 and below 1. Grey means no improving plan found, not necessarily a hard cap. For status objectives, 0.5 effective buildup equals one guidance unit; combined guidance adds AR and buildup units (optimizer balances normalized progress separately). Equal retains its AR/casting average. Dual casting and multiple statuses are averaged within their channel. One move spends or transfers one point. The bounded five-move search is guidance, not a proof of global optimality.";
     const absoluteRate =
       ranked?.absoluteRate ??
       (candidate
-        ? Math.min(absoluteGain(candidate.result, current), totalAR(candidate.result) - baseAR) /
-          candidate.depth
+        ? (useStatus
+            ? absoluteGain(candidate.result, current)
+            : Math.min(
+                absoluteGain(candidate.result, current),
+                totalAR(candidate.result) - baseAR,
+              )) / candidate.depth
         : 0);
     const result = {
       stage: affordableStage(ranked?.rate ?? candidate?.rate ?? 0, bestRate, absoluteRate),

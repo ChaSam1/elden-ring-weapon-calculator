@@ -139,7 +139,7 @@ export function StartingClassComparison({ request }: { request: OptimizerRequest
           </Alert>
           <Typography variant="caption">
             {request.investment.strategy === "efficient"
-              ? "Classes ranked by net numerical return after paid-level costs. Actual output and paid points are shown. "
+              ? "Classes ranked by the selected objective: balanced scaling progress for Status, net numerical return otherwise. Displayed buildup excludes the Arcane bonus. "
               : best
               ? `Priority: ${
                   priorityLabels[best.priority]
@@ -175,9 +175,7 @@ export function StartingClassComparison({ request }: { request: OptimizerRequest
                   {buildupColumns.map(([, key, label]) => (
                     <th key={key}>{label}</th>
                   ))}
-                  <th>
-                    {request.investment.strategy === "efficient" ? "Net return" : "Objective"}
-                  </th>
+                  <th>{"Objective score"}</th>
                   <th>Optimal stats (STR / DEX / INT / FAI / ARC)</th>
                 </tr>
               </thead>
@@ -207,7 +205,11 @@ export function StartingClassComparison({ request }: { request: OptimizerRequest
                           <td>{row.result.optimal.incantation?.toFixed(2) ?? "—"}</td>
                         )}
                         {buildupColumns.map(([, key]) => (
-                          <td key={key}>{row.result?.optimal[key]?.toFixed(2) ?? "—"}</td>
+                          <td key={key}>
+                            {(row.result?.nativeOptimal ?? row.result?.optimal)?.[key]?.toFixed(
+                              2,
+                            ) ?? "—"}
+                          </td>
                         ))}
                         <td>
                           {request.investment.strategy === "efficient"

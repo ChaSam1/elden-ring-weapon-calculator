@@ -105,7 +105,7 @@ export const simpleSteps: readonly TutorialSection[] = [
     details: [
       {
         label: "AR / Spell / Equal priority",
-        text: "AR maximizes attack rating, Spell maximizes casting, and Equal balances both. Status maximizes normalized buildup; AR + status balances attack rating and buildup.",
+        text: "AR maximizes attack rating, Spell maximizes casting, and Equal balances both. Status balances attack rating and effective buildup.",
       },
       {
         label: "Locks",
@@ -182,7 +182,7 @@ export const advancedTopics: readonly TutorialSection[] = [
       },
       {
         label: "Include Arcane buildup bonus",
-        text: "When available, includes the regulation-defined additional Arcane modifier to applicable status buildup. It is not a general AR or damage bonus.",
+        text: "When enabled, the regulation-defined additional Arcane modifier affects status optimization and budget guidance only. Displayed weapon buildup is unchanged. It is not a general AR or damage bonus.",
       },
     ],
   },
@@ -292,7 +292,7 @@ export const advancedTopics: readonly TutorialSection[] = [
       },
       {
         label: "Optimization",
-        text: "Status priority maximizes average normalized buildup for the listed status effects; AR + status weights AR and buildup equally. Fixed all-99 references keep the objective stable. Use locks to preserve other attributes.",
+        text: "Status balances progress through the attainable AR and effective buildup ranges. Multiple statuses use normalized values. Use locks to preserve other attributes.",
       },
     ],
   },
@@ -336,7 +336,7 @@ export const advancedTopics: readonly TutorialSection[] = [
     details: [
       {
         label: "Green — efficient",
-        text: "A gain of at least 2 unrounded units per point. Budget guidance compares legal moves.",
+        text: "A gain of at least 2 return units per point. Budget guidance compares legal moves. AR and casting use their actual numerical units; for status objectives, 0.5 effective buildup is one guidance unit (1 buildup is efficient).",
       },
       {
         label: "Yellow — diminishing",
@@ -344,7 +344,7 @@ export const advancedTopics: readonly TutorialSection[] = [
       },
       {
         label: "Orange — severe diminishing returns",
-        text: "A positive numerical gain below 1 unit per point. This is a reason to reclaim levels, not a true hard cap.",
+        text: "A positive return below 1 unit per point (below 0.5 effective buildup for status buildup guidance). Orange is not a hard cap.",
       },
       {
         label: "Grey — capped or no useful plan found",
@@ -455,7 +455,7 @@ export const advancedTopics: readonly TutorialSection[] = [
     details: [
       {
         label: "Run the optimizer",
-        text: "Search all weapons independently of main table filters, then explicitly select a weapon and affinity from the dropdown and use a valid budget. The selection remains available across filter changes and dialog closure, even when its requirements are not yet met. Select AR, Spell scaling, Equal, Status buildup or AR + status; unavailable objectives are disabled for that weapon. Searching a different affinity requires selecting that variant and running again.",
+        text: "Search all weapons independently of main table filters, then explicitly select a weapon and affinity from the dropdown and use a valid budget. The selection remains available across filter changes and dialog closure, even when its requirements are not yet met. Select AR, Spell scaling, Equal, or Status buildup; unavailable objectives are disabled for that weapon. Searching a different affinity requires selecting that variant and running again.",
       },
       {
         label: "Exact locks and minimum locks",
@@ -496,7 +496,7 @@ export const advancedTopics: readonly TutorialSection[] = [
       },
       {
         label: "Equal-tier weapons",
-        text: "Within one tier, AR priority maximizes combat-weapon AR first, then casting-only weapons on ties. Spell priority maximizes casting first, then AR-only weapons on ties. Status priority ranks buildup first. Equal balances AR and casting; AR + status balances AR and buildup, with other weapons retaining applicable objectives. Weapon catalysts use the chosen channel or average AR and casting in Equal; dedicated casting tools always use casting only. Each group maximizes the weakest percentage of fixed all-99 potential, then the geometric mean. References never change with current stats. Unavailable channels are disabled. Raw AR and spell values are not added.",
+        text: "Within one tier, AR priority maximizes combat-weapon AR first, then casting-only weapons on ties. Spell priority maximizes casting first, then AR-only weapons on ties. Equal balances AR and casting; Status balances AR and buildup, with other weapons retaining applicable objectives. Weapon catalysts use the chosen channel or average AR and casting in Equal; dedicated casting tools always use casting only. Each group maximizes the weakest percentage of fixed all-99 potential, then the geometric mean. References never change with current stats. Unavailable channels are disabled. Raw AR and spell values are not added.",
       },
       {
         label: "Strict priority tiers",

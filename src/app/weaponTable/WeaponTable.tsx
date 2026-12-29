@@ -309,33 +309,65 @@ function WeaponTable({
           </Button>
         )}
         {showScalingEfficiency && (
-          <Typography variant="caption" component="div" sx={{ ml: { xs: 0, sm: "auto" } }}>
-            {budgetMode ? "Budget scaling: " : "Scaling: "}
-            <Box component="span" sx={{ color: "success.main" }}>
-              Efficient ≥2
-            </Box>{" "}
-            ·
+          <Typography
+            variant="caption"
+            component="div"
+            sx={{ ml: { xs: 0, sm: "auto" }, display: "flex", flexWrap: "wrap", gap: 1 }}
+          >
+            <Box
+              component="span"
+              title={
+                showScalingTooltips
+                  ? "AR and casting use numerical gains per point. For status guidance, 0.5 effective buildup equals one return unit. Hover over weapon values for individual scaling details."
+                  : undefined
+              }
+            >
+              Scaling efficiency:
+            </Box>
+            <Box
+              component="span"
+              sx={{ color: "success.main" }}
+              title={
+                showScalingTooltips ? "Efficient: 2 or more return units per point." : undefined
+              }
+            >
+              Efficient
+            </Box>
             <Box
               component="span"
               sx={{ color: (theme) => (theme.palette.mode === "dark" ? "#ffd54f" : "#846000") }}
+              title={
+                showScalingTooltips
+                  ? "Diminishing returns: at least 1 but less than 2 return units per point."
+                  : undefined
+              }
             >
-              {" "}
-              Diminishing 1–&lt;2
-            </Box>{" "}
-            ·
+              Diminishing
+            </Box>
             <Box
               component="span"
               sx={{ color: (theme) => (theme.palette.mode === "dark" ? "#ffab40" : "#b34d00") }}
+              title={
+                showScalingTooltips
+                  ? "Severe diminishing returns: positive gains below 1 return unit per point."
+                  : undefined
+              }
             >
-              {" "}
-              Severe &gt;0–&lt;1
-            </Box>{" "}
-            ·
-            <Box component="span" sx={{ color: "text.secondary" }}>
-              {" "}
-              {budgetMode ? "No improving plan" : "Capped"}
+              Severe diminishing
             </Box>
-            {showScalingTooltips ? " — unrounded units per point; hover for details." : ""}
+            <Box
+              component="span"
+              sx={{ color: "text.secondary" }}
+              title={
+                showScalingTooltips
+                  ? budgetMode
+                    ? "No improving legal plan found in the bounded search. This does not necessarily mean a hard cap."
+                    : "Hard capped: no further positive scaling gains."
+                  : undefined
+              }
+            >
+              {budgetMode ? "No improvement" : "Capped"}
+            </Box>
           </Typography>
         )}
       </Box>

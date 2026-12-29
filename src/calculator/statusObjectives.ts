@@ -21,11 +21,17 @@ export function statusTypes(weapon: Weapon, upgrade: number) {
 export function hasStatusBuildup(weapon: Weapon, upgrade: number) {
   return statusTypes(weapon, upgrade).length > 0;
 }
-export function statusMetrics(weapon: Weapon, result: WeaponAttackResult): StatusMetrics {
+export function statusMetrics(
+  weapon: Weapon,
+  result: WeaponAttackResult,
+  effective = true,
+): StatusMetrics {
   const metrics: StatusMetrics = {};
   for (const [type, key] of statusMetricEntries) {
     if ((weapon.attack[result.upgradeLevel]?.[type] ?? 0) > 0) {
-      metrics[key] = result.attackPower[type] ?? 0;
+      metrics[key] = effective
+        ? result.effectiveStatusBuildup?.[type] ?? result.attackPower[type] ?? 0
+        : result.attackPower[type] ?? 0;
     }
   }
   return metrics;

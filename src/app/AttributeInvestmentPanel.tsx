@@ -236,11 +236,13 @@ export const AttributeInvestmentPanel = memo(function AttributeInvestmentPanel({
                   size="small"
                   label="Scaling priority"
                   sx={{ minWidth: 205 }}
-                  value={availablePriority(
-                    investment.priority,
-                    objectives.ar,
-                    objectives.spell,
-                    objectives.status,
+                  value={normalizePriority(
+                    availablePriority(
+                      investment.priority,
+                      objectives.ar,
+                      objectives.spell,
+                      objectives.status,
+                    ),
                   )}
                   onChange={(e) =>
                     onChange({ ...investment, priority: normalizePriority(e.target.value) })
@@ -256,16 +258,14 @@ export const AttributeInvestmentPanel = memo(function AttributeInvestmentPanel({
                   <MenuItem value="spell" disabled={!objectives.spell}>
                     Spell scaling priority
                   </MenuItem>
-                  <MenuItem value="status" disabled={!objectives.status}>
+
+                  <MenuItem value="arStatus" disabled={!objectives.status}>
                     Status buildup
-                  </MenuItem>
-                  <MenuItem value="arStatus" disabled={!objectives.ar || !objectives.status}>
-                    AR + status buildup
                   </MenuItem>
                 </TextField>
                 <Typography variant="caption" color="text.secondary">
                   {objectives.status
-                    ? "Status modes compare weapon buildup; AR + status balances both. "
+                    ? "Status balances attack rating and effective buildup. "
                     : "No status buildup in current results. "}
                   {!objectives.spell
                     ? "No casting weapons in the current results."

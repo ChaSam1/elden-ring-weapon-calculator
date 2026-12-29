@@ -57,6 +57,7 @@ export interface WeaponAttackResult {
   upgradeLevel: number;
   baseAttackPower: Partial<Record<AttackPowerType, number>>;
   attackPower: Partial<Record<AttackPowerType, number>>;
+  effectiveStatusBuildup?: Partial<Record<AttackPowerType, number>>;
   scalingPercent: Partial<Record<AttackPowerType, number>>;
   spellScaling: Partial<Record<AttackPowerType, number>>;
   guardCutRate: Partial<Record<AttackPowerType, number>>;
@@ -137,6 +138,7 @@ export default function getWeaponAttack({
 
   const baseAttackPower: Partial<Record<AttackPowerType, number>> = {};
   const attackPower: Partial<Record<AttackPowerType, number>> = {};
+  const effectiveStatusBuildup: Partial<Record<AttackPowerType, number>> = {};
   const scalingPercent: Partial<Record<AttackPowerType, number>> = {};
   const spellScaling: Partial<Record<AttackPowerType, number>> = {};
   const guardCutRate: Partial<Record<AttackPowerType, number>> = {};
@@ -222,15 +224,15 @@ export default function getWeaponAttack({
     }
 
     if (currentBaseAttackPower) {
-      let adjustedBaseAttackPower = currentBaseAttackPower;
-
-      if (includeArcaneBonus && !isDamageType && weapon.statusAdditionalCalcCorrectGraph) {
-        adjustedBaseAttackPower *=
-          100 * weapon.statusAdditionalCalcCorrectGraph[adjustedAttributes["arc"]];
+      baseAttackPower[attackPowerType] = currentBaseAttackPower;
+      attackPower[attackPowerType] = currentBaseAttackPower * totalScaling;
+      if (!isDamageType) {
+        const multiplier =
+          includeArcaneBonus && weapon.statusAdditionalCalcCorrectGraph
+            ? 100 * weapon.statusAdditionalCalcCorrectGraph[adjustedAttributes.arc]
+            : 1;
+        effectiveStatusBuildup[attackPowerType] = attackPower[attackPowerType]! * multiplier;
       }
-
-      baseAttackPower[attackPowerType] = adjustedBaseAttackPower;
-      attackPower[attackPowerType] = adjustedBaseAttackPower * totalScaling;
     }
 
     if (isDamageType && (weapon.sorceryTool || weapon.incantationTool)) {
@@ -266,6 +268,7 @@ export default function getWeaponAttack({
     baseAttackPower,
     scalingPercent,
     attackPower,
+    effectiveStatusBuildup,
     guardCutRate,
     stability,
     spellScaling,

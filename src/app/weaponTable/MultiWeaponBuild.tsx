@@ -57,10 +57,14 @@ function BuildJob({
   request,
   onApply,
   recommendations,
+  onUndo,
+  canUndo,
 }: {
   request: MultiWeaponRequest;
   onApply: (stats: Attributes) => void;
   recommendations?: RecommendationContext;
+  onUndo: () => void;
+  canUndo: boolean;
 }) {
   const worker = useRef<Worker>();
   const [running, setRunning] = useState(false),
@@ -134,11 +138,20 @@ function BuildJob({
           Enable a valid attribute budget and correct below-minimum or over-budget stats first.
         </Alert>
       )}
-      <Box sx={{ display: "flex", gap: 1 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
         <Button variant="contained" disabled={!legal || running} onClick={run}>
           Optimize build
         </Button>
-        {running && <Button onClick={cancel}>Cancel</Button>}
+        {running && (
+          <Button variant="outlined" onClick={cancel}>
+            Cancel
+          </Button>
+        )}
+        {canUndo && (
+          <Button onClick={onUndo} aria-label="Undo last attribute optimization">
+            Undo
+          </Button>
+        )}
       </Box>
       {running && (
         <Box>
@@ -220,8 +233,8 @@ function BuildJob({
                         w.current[k] !== undefined && (k !== "ar" || !castingOnlyIds.has(w.id)),
                     )
                     .map(([k, l]) => {
-                      const before = w.current[k] ?? 0,
-                        after = w.optimal[k] ?? 0,
+                      const before = (w.nativeCurrent ?? w.current)[k] ?? 0,
+                        after = (w.nativeOptimal ?? w.optimal)[k] ?? 0,
                         delta = after - before;
                       return (
                         <tr key={`${w.id}:${k}`}>
@@ -236,13 +249,13 @@ function BuildJob({
                               <td>
                                 {result.maximum.weapons
                                   .find((item) => item.id === w.id)
-                                  ?.optimal[k]?.toFixed(2) ?? "—"}
+                                  ?.nativeOptimal?.[k]?.toFixed(2) ?? "—"}
                               </td>
                               <td>
                                 {signed(
                                   after -
                                     (result.maximum.weapons.find((item) => item.id === w.id)
-                                      ?.optimal[k] ?? after),
+                                      ?.nativeOptimal?.[k] ?? after),
                                 )}
                               </td>
                             </>
@@ -282,9 +295,9 @@ function BuildJob({
             </Typography>
           )}
           <Typography variant="caption">
-            Weapon tiers come first. Efficient allocation balances net numerical return within each
-            tier; displayed potential is actual weapon performance. The full-budget reference is for
-            comparison only.
+            Weapon tiers come first. Status balances AR and effective buildup scaling progress.
+            Displayed buildup excludes the Arcane bonus. Displayed potential is actual weapon
+            performance.
           </Typography>
           <Button variant="outlined" disabled={!legal} onClick={() => onApply(result.stats)}>
             Apply attributes
@@ -467,7 +480,7 @@ export function MultiWeaponBuild({
         select
         size="small"
         label="Scaling priority"
-        value={priority}
+        value={priority === "status" ? "arStatus" : priority}
         disabled={!ar && !spell && !status}
         onChange={(e) =>
           onOptimizerInvestment({ ...investment, priority: e.target.value as InvestmentPriority })
@@ -479,18 +492,16 @@ export function MultiWeaponBuild({
         <MenuItem value="spell" disabled={!spell}>
           Spell scaling priority
         </MenuItem>
-        <MenuItem value="status" disabled={!status}>
+
+        <MenuItem value="arStatus" disabled={!status}>
           Status buildup
-        </MenuItem>
-        <MenuItem value="arStatus" disabled={!ar || !status}>
-          AR + status buildup
         </MenuItem>
         <MenuItem value="equal">Equal priority</MenuItem>
       </TextField>
       <Typography variant="caption">
-        AR, Spell and Status prioritize their respective channel groups within each tier. Equal
-        balances AR and casting; AR + status balances AR and buildup. Weapons without a selected
-        channel retain an applicable metric.
+        AR and Spell prioritize their respective channel groups within each tier. Equal balances AR
+        and casting; Status balances AR and buildup. Weapons without a selected channel retain an
+        applicable metric.
       </Typography>
 
       <Box>
@@ -557,15 +568,12 @@ export function MultiWeaponBuild({
           Clear locks
         </Button>
       </Box>
-      {canUndoOptimization && (
-        <Button
-          size="small"
-          onClick={onUndoOptimization}
-          aria-label="Undo last attribute optimization"
-        >
-          Undo
-        </Button>
-      )}
+      {canUndoOptimization &&
+        (entries.length !== weapons.length || weapons.length < 2 || (!ar && !spell && !status)) && (
+          <Box>
+            <Button onClick={onUndoOptimization}>Undo</Button>
+          </Box>
+        )}
       {entries.length !== weapons.length ? (
         <Alert severity="warning">
           A selected weapon is missing from the loaded regulation database. Remove it or reload the
@@ -581,6 +589,8 @@ export function MultiWeaponBuild({
             key={"shared-build:" + key}
             request={request}
             onApply={onApplyOptimized}
+            onUndo={onUndoOptimization}
+            canUndo={canUndoOptimization}
             recommendations={recommendations}
           />
           <MultiWeaponClassComparison key={"shared-class:" + key} request={request} />

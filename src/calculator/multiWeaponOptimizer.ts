@@ -15,9 +15,19 @@ import {
 } from "./attributeOptimizer.ts";
 import { availablePriority, type InvestmentPriority } from "./jointInvestment.ts";
 import { startingClasses } from "./startingClasses.ts";
-import { normalizeReturns, returnUtility, netPerformance } from "./investmentEfficiency.ts";
+import {
+  isStatusOnly,
+  normalizeReturns,
+  returnUtility,
+  netPerformance,
+  balancedStatusScore,
+} from "./investmentEfficiency.ts";
 import { allocationTotal, compareBuildScores } from "./sharedBuildSearch.ts";
-import { buildBalanceScores, searchBalancedBuild } from "./balancedBuildSearch.ts";
+import {
+  buildBalanceScores,
+  searchBalancedBuild,
+  searchConditionalBuild,
+} from "./balancedBuildSearch.ts";
 import {
   sharedWeaponChannels,
   sharedWeaponPriority,
@@ -44,6 +54,8 @@ export interface BuildWeaponResult {
   priority: InvestmentPriority;
   current: OptimizerMetrics;
   optimal: OptimizerMetrics;
+  nativeCurrent?: OptimizerMetrics;
+  nativeOptimal?: OptimizerMetrics;
   gain: number;
   currentPerformance: number;
   performance: number;
@@ -168,6 +180,7 @@ function optimizeBuild(
       performance,
       utility,
       referenceUtility,
+      referenceMetrics: optimizerMetrics(entry.weapon, reference),
     };
   });
   for (const a of allAttributes) {
@@ -224,6 +237,7 @@ function optimizeBuild(
   });
   const additive = prepared.every(
     (w, i) =>
+      !(efficient && w.objective.useAR && w.objective.useStatus) &&
       relevant[i].every((t) => !Object.keys(w.weapon.attackElementInfluence?.[t] ?? {}).length) &&
       (!w.objective.useStatus ||
         statusIsAdditive(w.weapon, w.options.upgradeLevel, scenario.includeArcaneBonus)),
@@ -249,17 +263,24 @@ function optimizeBuild(
     prepared.map((w) => w.performance(w.display.current)),
     groups,
   );
+  const combinedFloors = prepared.map((w) => optimizerMetrics(w.weapon, w.evaluate(minimums)));
   const evaluate = efficient
     ? (stats: Attributes) =>
-        prepared.map((w) =>
-          netPerformance(
-            w.utility(optimizerMetrics(w.weapon, w.evaluate(stats))),
-            w.referenceUtility,
-            allocationTotal(stats) - allocationTotal(floors),
-          ),
-        )
+        prepared.map((w, i) => {
+          const metrics = optimizerMetrics(w.weapon, w.evaluate(stats));
+          // Pure status objectives maximize their normalized buildup, even if each gain is small.
+          if (w.objective.useAR && w.objective.useStatus)
+            return balancedStatusScore(metrics, combinedFloors[i], w.referenceMetrics);
+          return isStatusOnly(w.objective)
+            ? w.performance(metrics)
+            : netPerformance(
+                w.utility(metrics),
+                w.referenceUtility,
+                allocationTotal(stats) - allocationTotal(floors),
+              );
+        })
     : actualPerformance;
-  const search = searchBalancedBuild({
+  const searchOptions = {
     minimums,
     maximums,
     current,
@@ -269,8 +290,40 @@ function optimizeBuild(
     evaluate,
     groups,
     progress,
-    signed: efficient,
-  });
+    signed: efficient && prepared.some((w) => !isStatusOnly(w.objective)),
+  };
+  const conditional =
+    !additive &&
+    relevant.every((types, i) =>
+      types.every((t) => !Object.keys(prepared[i].weapon.attackElementInfluence?.[t] ?? {}).length),
+    );
+  // Raw metrics are additive within a fixed Arcane slice, even when the final
+  // min/mean objective is not. Negative paid cost is another additive component.
+  const keys = prepared.map((w) => Object.keys(w.referenceMetrics) as (keyof OptimizerMetrics)[]);
+  const search = conditional
+    ? searchConditionalBuild({
+        ...searchOptions,
+        components: (stats) => [
+          allocationTotal(floors) - allocationTotal(stats),
+          ...prepared.flatMap((w, i) => {
+            const m = optimizerMetrics(w.weapon, w.evaluate(stats));
+            return keys[i].map((k) => m[k] ?? 0);
+          }),
+        ],
+        project: (values) => {
+          let offset = 1;
+          return prepared.map((w, i) => {
+            const m = Object.fromEntries(
+              keys[i].map((k) => [k, values[offset++]]),
+            ) as unknown as OptimizerMetrics;
+            if (!efficient || isStatusOnly(w.objective)) return w.performance(m);
+            if (w.objective.useAR && w.objective.useStatus)
+              return balancedStatusScore(m, combinedFloors[i], w.referenceMetrics);
+            return netPerformance(w.utility(m), w.referenceUtility, -values[0]);
+          });
+        },
+      })
+    : searchBalancedBuild(searchOptions);
   const actualScores = buildBalanceScores(actualPerformance(search.stats), groups);
   if (
     !validOptimizerAllocation(search.stats, investment) ||
@@ -302,6 +355,8 @@ function optimizeBuild(
         priority: w.objective.priority,
         current: w.display.current,
         optimal,
+        nativeCurrent: optimizerMetrics(w.weapon, w.evaluate(current), false),
+        nativeOptimal: optimizerMetrics(w.weapon, w.evaluate(search.stats), false),
         gain: w.display.score(optimal),
         currentPerformance: w.performance(w.display.current),
         performance: w.performance(optimal),

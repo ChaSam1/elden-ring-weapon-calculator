@@ -54,10 +54,14 @@ function OptimizerJob({
   request,
   onApply,
   recommendations,
+  onUndo,
+  canUndo,
 }: {
   request: OptimizerRequest;
   onApply: (stats: Attributes) => void;
   recommendations?: RecommendationContext;
+  onUndo: () => void;
+  canUndo: boolean;
 }) {
   const help = useHelpTitle();
   const worker = useRef<Worker>();
@@ -202,7 +206,7 @@ function OptimizerJob({
             : "Correct the below-minimum or over-budget attribute values first."}
         </Alert>
       )}
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
         <Button
           variant="contained"
           disabled={!legal || running}
@@ -216,6 +220,11 @@ function OptimizerJob({
         {running && (
           <Button variant="outlined" onClick={cancel}>
             Cancel
+          </Button>
+        )}
+        {canUndo && (
+          <Button onClick={onUndo} aria-label="Undo last attribute optimization">
+            Undo
           </Button>
         )}
       </Box>
@@ -382,9 +391,8 @@ function OptimizerJob({
               : ""}
           </Typography>
           <Typography variant="caption">
-            Uses one numerical unit per paid point for the selected objective. Combined objectives
-            average their channels. The full-budget reference is for comparison only. Unused points
-            can be invested elsewhere.
+            AR and casting use efficient investment; Status balances normalized AR and effective
+            buildup progress. Unused levels can be invested elsewhere.
           </Typography>
           <Button
             variant="outlined"
@@ -447,13 +455,11 @@ export function AttributeOptimizer({
         select
         size="small"
         label="Scaling priority"
-        value={priority}
+        value={priority === "status" ? "arStatus" : priority}
         onChange={(e) =>
           onOptimizerInvestment({ ...investment, priority: e.target.value as InvestmentPriority })
         }
-        title={help(
-          "Equal balances AR and casting. AR + status balances normalized AR and buildup.",
-        )}
+        title={help("Equal balances AR and casting. Status balances AR and effective buildup.")}
       >
         <MenuItem value="equal">Equal priority</MenuItem>
         <MenuItem value="ar" disabled={!ar}>
@@ -462,16 +468,14 @@ export function AttributeOptimizer({
         <MenuItem value="spell" disabled={!spell}>
           Spell scaling priority
         </MenuItem>
-        <MenuItem value="status" disabled={!status}>
+
+        <MenuItem value="arStatus" disabled={!status}>
           Status buildup
-        </MenuItem>
-        <MenuItem value="arStatus" disabled={!ar || !status}>
-          AR + status buildup
         </MenuItem>
       </TextField>
       <Typography variant="caption">
-        Equal balances AR and casting. Status maximizes listed buildup; AR + status gives both
-        channels equal weight. Only applicable modes are enabled.
+        Equal balances AR and casting. Status balances AR and effective buildup scaling progress.
+        Displayed buildup excludes the Arcane bonus. Only applicable modes are enabled.
       </Typography>
 
       <Box>
@@ -530,20 +534,18 @@ export function AttributeOptimizer({
           Clear minimum locks
         </Button>
       </Box>
-      {canUndoOptimization && (
-        <Button
-          size="small"
-          onClick={onUndoOptimization}
-          aria-label="Undo last attribute optimization"
-        >
-          Undo
-        </Button>
+      {canUndoOptimization && !(ar || spell) && (
+        <Box>
+          <Button onClick={onUndoOptimization}>Undo</Button>
+        </Box>
       )}
       {ar || spell ? (
         <OptimizerJob
           key={"optimizer:" + jobKey}
           request={request}
           onApply={onApplyOptimized}
+          onUndo={onUndoOptimization}
+          canUndo={canUndoOptimization}
           recommendations={recommendations}
         />
       ) : (

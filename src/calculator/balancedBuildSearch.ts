@@ -156,3 +156,110 @@ export function searchBalancedBuild(options: BalanceOptions) {
     throw Error("Invalid balanced allocation.");
   return { ...best, checked, method: "bounded balance search" as const };
 }
+
+// Conditional additive components, projected through a componentwise monotone objective.
+// Each Arcane slice has its own suffix bounds; no assumption of additive final scores.
+export function searchConditionalBuild(
+  options: BalanceOptions & {
+    components: (stats: Attributes) => number[];
+    project: (values: number[]) => number[];
+  },
+) {
+  const {
+    minimums,
+    maximums,
+    current,
+    extra,
+    active,
+    components,
+    project,
+    groups,
+    signed,
+    progress,
+  } = options;
+  const score = (s: Attributes) => buildBalanceScores(options.evaluate(s), groups, signed);
+  let best = { stats: { ...minimums }, scores: score(minimums) },
+    checked = 0;
+  const record = (s: Attributes) => {
+    const scores = score(s),
+      c = compareBuildScores(scores, best.scores);
+    if (
+      c > 0 ||
+      (c === 0 &&
+        (allocationTotal(s) < allocationTotal(best.stats) ||
+          (allocationTotal(s) === allocationTotal(best.stats) &&
+            distance(s, current) < distance(best.stats, current))))
+    )
+      best = { stats: { ...s }, scores };
+  };
+  if (
+    allAttributes.every((a) => current[a] >= minimums[a] && current[a] <= maximums[a]) &&
+    allocationTotal(current) - allocationTotal(minimums) <= extra
+  )
+    record(current);
+  const arcLimit = active.includes("arc") ? Math.min(extra, maximums.arc - minimums.arc) : 0;
+  for (let arc = 0; arc <= arcLimit; arc++) {
+    const stats = { ...minimums, arc: minimums.arc + arc },
+      budget = extra - arc;
+    const base = components(stats);
+    const axes = active
+      .filter((a) => a !== "arc")
+      .map((a) => ({
+        a,
+        gains: Array.from({ length: Math.min(budget, maximums[a] - minimums[a]) + 1 }, (_, k) =>
+          components({ ...stats, [a]: minimums[a] + k }).map((v, i) => v - base[i]),
+        ),
+      }));
+    const suffix: number[][][] = Array.from({ length: axes.length + 1 }, () => []);
+    suffix[axes.length] = Array.from({ length: budget + 1 }, () => base.map(() => 0));
+    for (let i = axes.length - 1; i >= 0; i--) {
+      const gains = axes[i].gains;
+      suffix[i] = Array.from({ length: budget + 1 }, (_, left) =>
+        base.map((_, j) => {
+          let hi = -Infinity;
+          for (let k = 0; k < gains.length && k <= left; k++)
+            hi = Math.max(hi, gains[k][j] + suffix[i + 1][left - k][j]);
+          return hi;
+        }),
+      );
+    }
+    const visit = (i: number, left: number, values: number[]) => {
+      checked++;
+      if (checked % 8192 === 0) progress?.(checked);
+      const upper = buildBalanceScores(
+        project(values.map((v, j) => v + suffix[i][left][j] + EPS)),
+        groups,
+        signed,
+      );
+      if (compareBuildScores(upper, best.scores) < 0) return;
+      if (i === axes.length) {
+        const predicted = buildBalanceScores(project(values), groups, signed);
+        if (
+          compareBuildScores(
+            predicted.map((v) => v + EPS),
+            best.scores,
+          ) >= 0
+        )
+          record(stats);
+        return;
+      }
+      const { a, gains } = axes[i];
+      const limit = Math.min(left, gains.length - 1);
+      const preferred = Math.min(limit, Math.max(0, best.stats[a] - minimums[a]));
+      const order = Array.from({ length: limit + 1 }, (_, k) => k).sort(
+        (x, y) => Math.abs(x - preferred) - Math.abs(y - preferred) || x - y,
+      );
+      for (const k of order) {
+        stats[a] = minimums[a] + k;
+        visit(
+          i + 1,
+          left - k,
+          values.map((v, j) => v + gains[k][j]),
+        );
+      }
+      stats[a] = minimums[a];
+    };
+    visit(0, budget, base);
+  }
+  return { ...best, checked, method: "bounded balance search" as const };
+}
