@@ -27,12 +27,31 @@ function EfficiencyText({
   children: ReactNode;
 }) {
   const { colours, tooltips } = useContext(ScalingEfficiencyContext);
-  const info = colours || tooltips ? efficiency?.() : undefined;
-  if (!info) return originalTitle ? <span title={originalTitle}>{children}</span> : <>{children}</>;
-  const title = tooltips ? [originalTitle, info.title].filter(Boolean).join("\n\n") : originalTitle;
-  if (!colours) return <span title={title}>{children}</span>;
+  const info = colours ? efficiency?.() : undefined;
+  if (!info && (!tooltips || !efficiency))
+    return originalTitle ? <span title={originalTitle}>{children}</span> : <>{children}</>;
+  const populateTitle = (element: HTMLSpanElement) => {
+    const detail = tooltips ? (info ?? efficiency?.())?.title : undefined;
+    const title = [originalTitle, detail].filter(Boolean).join("\n\n");
+    if (title) element.title = title;
+    else element.removeAttribute("title");
+  };
   return (
-    <span className={`err-scaling-${info.stage}`} title={title}>
+    <span
+      className={info ? `err-scaling-${info.stage}` : undefined}
+      title={originalTitle}
+      ref={(element) => {
+        if (!element) return;
+        // Reset imperatively populated text when the cell receives new inputs.
+        if (originalTitle) element.title = originalTitle;
+        else element.removeAttribute("title");
+        if (element.matches(":hover") || element === element.ownerDocument.activeElement)
+          populateTitle(element);
+      }}
+      onMouseEnter={tooltips ? (event) => populateTitle(event.currentTarget) : undefined}
+      onFocus={tooltips ? (event) => populateTitle(event.currentTarget) : undefined}
+      onTouchStart={tooltips ? (event) => populateTitle(event.currentTarget) : undefined}
+    >
       {children}
     </span>
   );

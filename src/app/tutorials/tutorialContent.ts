@@ -181,8 +181,8 @@ export const advancedTopics: readonly TutorialSection[] = [
         text: "Reforged retains the two-handed Strength requirement adjustment (normally 1.5 times Strength), but disables the vanilla-style two-handed AR scaling boost. The separate 8% in-combat two-handing damage bonus is not included in displayed AR. Passive attribute multipliers do not use the two-handed Strength value.",
       },
       {
-        label: "Include Arcane buildup bonus",
-        text: "When enabled, the regulation-defined additional Arcane modifier affects status optimization and budget guidance only. Displayed weapon buildup is unchanged. It is not a general AR or damage bonus.",
+        label: "Arcane buildup bonus",
+        text: "The regulation-defined Arcane buildup bonus is included automatically where applicable. It is not a general AR or damage bonus.",
       },
     ],
   },
@@ -229,16 +229,12 @@ export const advancedTopics: readonly TutorialSection[] = [
         text: "Separates the damage channels rather than treating all damage as one total. Split base and scaling damage shows their individual contributions side by side.",
       },
       {
-        label: "Show scaling damage as percentage",
-        text: "Displays scaling as a percentage of base damage where applicable. This is a presentation option, not a change to the weapon formula.",
-      },
-      {
         label: "Numeric scaling",
-        text: "Replaces letter grades with the upgraded scaling coefficient derived from regulation data, multiplied by 100 for display. A coefficient of 1.365 is shown as 136.5. It is not 136.5 AR and does not mean that every level adds 136.5 damage.",
+        text: "Shows the upgraded scaling coefficient derived from regulation data, multiplied by 100 for display. A coefficient of 1.365 is shown as 136.5. It is not 136.5 AR and does not mean that every level adds 136.5 damage.",
       },
       {
         label: "Damage-specific influence",
-        text: "Each channel has its own correction flags, attribute curves and possible influence multipliers. A stat may contribute differently to physical and elemental damage, even when its letter grade is the same. Non-neutral influences and requirement penalties follow the engine's special correction rules.",
+        text: "Each channel has its own correction flags, attribute curves and possible influence multipliers. A stat may contribute differently to physical and elemental damage. Non-neutral influences and requirement penalties follow the engine's special correction rules.",
       },
       {
         label: "Rounding",
@@ -332,7 +328,7 @@ export const advancedTopics: readonly TutorialSection[] = [
     id: "caps",
     title: "Scaling colours, soft caps and next-point gains",
     intro:
-      "The colour system estimates diminishing returns using unrounded marginal gains for the selected scenario, not only letter grades.",
+      "The colour system estimates diminishing returns using unrounded marginal gains for the selected scenario.",
     details: [
       {
         label: "Green — efficient",
@@ -467,7 +463,7 @@ export const advancedTopics: readonly TutorialSection[] = [
       },
       {
         label: "Results",
-        text: "Review protected and legal minimums, optimal stats, paid points used, current and optimal unrounded AR/casting, percentage gains, and changes in effective poise, critical rating, stamina cost and status buildup. Lower stamina cost is beneficial. Poise, critical rating and stamina cost are informational. Status buildup is an objective in the status modes. Dedicated seals, staves and dual catalysts display only applicable spell scaling in optimizer results; weapon catalysts retain AR and casting metrics. This is a display choice, not a change to optimization objectives.",
+        text: "Review protected and legal minimums, optimal stats, paid points used, current and optimal unrounded AR/casting, percentage gains, and changes in effective poise, critical rating, stamina cost and status buildup. Lower stamina cost is beneficial. Poise, critical rating and stamina cost are informational. Status buildup is an objective in Status buildup priority. Dedicated seals, staves and dual catalysts display only applicable spell scaling in optimizer results; weapon catalysts retain AR and casting metrics. This is a display choice, not a change to optimization objectives.",
       },
       {
         label: "Budget efficiency",
@@ -644,15 +640,15 @@ export const advancedTopics: readonly TutorialSection[] = [
     id: "performance",
     title: "Performance, saved settings and troubleshooting",
     intro:
-      "The performance options change how calculations or rows are processed, not the intended weapon statistics.",
+      "Automatic performance features reduce processing work without changing the intended weapon statistics.",
     details: [
       {
         label: "Virtual rows",
-        text: "For large lists, the optional virtual table mounts only a visible window and overscan. Ordinary rendering is used for small lists. Disable virtual mode if you encounter a layout or scrolling issue.",
+        text: "For large lists, the table automatically renders only visible rows and a small buffer where supported. Small lists use ordinary rendering.",
       },
       {
         label: "Background calculations",
-        text: "The optional attack worker processes large uncached batches away from the main thread and discards obsolete results. Standard calculation remains available. Optimization and class comparison use their own cancellable workers.",
+        text: "The attack worker automatically processes large uncached batches away from the main thread and discards obsolete results. Standard calculation remains available. Optimization and class comparison use their own cancellable workers.",
       },
       {
         label: "Database and caches",

@@ -214,6 +214,12 @@ function affinityFamilyKey(row: WeaponTableRowData): string {
   return key;
 }
 
+// Cache only for the current immutable filtered-row snapshot. Sorting and layout
+// changes reuse family comparisons; new calculated rows invalidate everything.
+let affinitySnapshot: readonly WeaponTableRowData[] | undefined;
+let affinityFamilies = new Map<string, WeaponTableRowData[]>();
+let affinityResults = new Map<string, Map<SortBy, readonly WeaponTableRowData[]>>();
+
 export function affinityWinners(
   rows: readonly WeaponTableRowData[],
   columns: readonly WeaponTableColumnGroupDef[],
@@ -221,41 +227,54 @@ export function affinityWinners(
 ): Map<WeaponTableRowData, Set<SortBy>> {
   const map = new Map<WeaponTableRowData, Set<SortBy>>();
   if (!displayedRows.length) return map;
-  const families = new Map<string, WeaponTableRowData[]>();
+  if (affinitySnapshot !== rows) {
+    affinitySnapshot = rows;
+    affinityFamilies = new Map();
+    affinityResults = new Map();
+    for (const row of rows) {
+      const id = affinityFamilyKey(row);
+      const family = affinityFamilies.get(id) ?? [];
+      family.push(row);
+      affinityFamilies.set(id, family);
+    }
+  }
   const displayed = new Set(displayedRows);
   const wanted = new Set(displayedRows.map(affinityFamilyKey));
-  // Include all filtered affinities of visible families, including off-page rivals.
-  for (const row of rows) {
-    const id = affinityFamilyKey(row);
-    if (!wanted.has(id)) continue;
-    const family = families.get(id) ?? [];
-    family.push(row);
-    families.set(id, family);
-  }
   const keys = [
     ...new Set(columns.flatMap((g) => g.columns.flatMap((c) => (c.sortBy ? [c.sortBy] : [])))),
   ];
-  for (const family of families.values()) {
-    if (new Set(family.map((r) => r[0].affinityId)).size < 2) continue;
+  for (const id of wanted) {
+    const family = affinityFamilies.get(id);
+    if (!family || new Set(family.map((r) => r[0].affinityId)).size < 2) continue;
+    let cached = affinityResults.get(id);
+    if (!cached) {
+      cached = new Map();
+      affinityResults.set(id, cached);
+    }
     for (const key of keys) {
-      const values = family.map((r) => metric(r, key));
-      const valid = values.flatMap((v) =>
-        v?.value !== undefined && Number.isFinite(v.value) ? [v.value] : [],
-      );
-      if (valid.length < 2) continue;
-      const best = (values.find((v) => v)?.lower ? Math.min : Math.max)(...valid);
-      if (valid.every((n) => Math.abs(n - best) < 1e-8)) continue;
-      family.forEach((row, i) => {
-        if (
-          displayed.has(row) &&
-          values[i]?.value !== undefined &&
-          Math.abs(values[i]!.value! - best) < 1e-8
-        ) {
-          const set = map.get(row) ?? new Set<SortBy>();
-          set.add(key);
-          map.set(row, set);
+      let winners = cached.get(key);
+      if (!winners) {
+        const values = family.map((r) => metric(r, key));
+        const valid = values.flatMap((v) =>
+          v?.value !== undefined && Number.isFinite(v.value) ? [v.value] : [],
+        );
+        winners = [];
+        if (valid.length >= 2) {
+          const best = (values.find((v) => v)?.lower ? Math.min : Math.max)(...valid);
+          if (!valid.every((n) => Math.abs(n - best) < 1e-8)) {
+            winners = family.filter(
+              (_, i) => values[i]?.value !== undefined && Math.abs(values[i]!.value! - best) < 1e-8,
+            );
+          }
         }
-      });
+        cached.set(key, winners);
+      }
+      for (const row of winners) {
+        if (!displayed.has(row)) continue;
+        const set = map.get(row) ?? new Set<SortBy>();
+        set.add(key);
+        map.set(row, set);
+      }
     }
   }
   return map;

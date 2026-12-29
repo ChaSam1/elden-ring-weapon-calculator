@@ -368,23 +368,6 @@ export function makeJointInvestment(options: Options) {
       ? (metric === "spell" ? bySpell : byDamage).get(type)
       : undefined;
     const candidate = attribute || type !== undefined ? ranked?.candidate : useStatus ? best : byAR;
-    const title =
-      `${label} — joint investment guidance\n${remaining} point(s) available. ${
-        belowFloor
-          ? startingMinimums
-            ? "Entered stats below class/rune-adjusted minimum; correct them before searching."
-            : "Entered stats below rune-adjusted minimum; correct them before searching."
-          : overBudget
-          ? "Current allocation exceeds budget; reduce invested stats first."
-          : "Both spending and transfers are checked together."
-      }\n` +
-      (candidate
-        ? `Best found improving plan for this cell:\n${plan(candidate)}`
-        : "No improving plan for this cell found within the search. Grey is not necessarily a hard cap.") +
-      (best
-        ? `\n\nBest overall plan found:\n${plan(best)}`
-        : "\nNo improving legal allocation found within the search.") +
-      "\n\nColours use unrounded numerical gain per move: green ≥2, yellow ≥1 and below 2, orange above 0 and below 1. Grey means no improving plan found, not necessarily a hard cap. For status objectives, 0.5 effective buildup equals one guidance unit; combined guidance adds AR and buildup units (optimizer balances normalized progress separately). Equal retains its AR/casting average. Dual casting and multiple statuses are averaged within their channel. One move spends or transfers one point. The bounded five-move search is guidance, not a proof of global optimality.";
     const absoluteRate =
       ranked?.absoluteRate ??
       (candidate
@@ -395,16 +378,37 @@ export function makeJointInvestment(options: Options) {
                 totalAR(candidate.result) - baseAR,
               )) / candidate.depth
         : 0);
+    let cachedTitle: string | undefined;
     const result = {
       stage: affordableStage(ranked?.rate ?? candidate?.rate ?? 0, bestRate, absoluteRate),
-      title:
-        title +
-        (ranked
-          ? `\nConditional ranking rate: ${sign(
-              ranked.rate,
-            )} units per move (limited by its own contribution).`
-          : "") +
-        `\nNumerical return: ${absoluteRate.toFixed(2)} unrounded unit(s) per move.`,
+      get title() {
+        if (cachedTitle !== undefined) return cachedTitle;
+        const title =
+          `${label} — joint investment guidance\n${remaining} point(s) available. ${
+            belowFloor
+              ? startingMinimums
+                ? "Entered stats below class/rune-adjusted minimum; correct them before searching."
+                : "Entered stats below rune-adjusted minimum; correct them before searching."
+              : overBudget
+              ? "Current allocation exceeds budget; reduce invested stats first."
+              : "Both spending and transfers are checked together."
+          }\n` +
+          (candidate
+            ? `Best found improving plan for this cell:\n${plan(candidate)}`
+            : "No improving plan for this cell found within the search. Grey is not necessarily a hard cap.") +
+          (best
+            ? `\n\nBest overall plan found:\n${plan(best)}`
+            : "\nNo improving legal allocation found within the search.") +
+          "\n\nColours use unrounded numerical gain per move: green ≥2, yellow ≥1 and below 2, orange above 0 and below 1. Grey means no improving plan found, not necessarily a hard cap. For status objectives, 0.5 effective buildup equals one guidance unit; combined guidance adds AR and buildup units (optimizer balances normalized progress separately). Equal retains its AR/casting average. Dual casting and multiple statuses are averaged within their channel. One move spends or transfers one point. The bounded five-move search is guidance, not a proof of global optimality.";
+        return (cachedTitle =
+          title +
+          (ranked
+            ? `\nConditional ranking rate: ${sign(
+                ranked.rate,
+              )} units per move (limited by its own contribution).`
+            : "") +
+          `\nNumerical return: ${absoluteRate.toFixed(2)} unrounded unit(s) per move.`);
+      },
     };
     displays.set(key, result);
     return result;

@@ -913,3 +913,8 @@ Fixed efficient investment
   orange positive and below 1, grey capped or no improving bounded plan.
 - Restore the original gold button accents while retaining tab navigation.
 - Keep the full-budget result as a comparison only. No regulation changes.
+
+Status investment efficiency correction
+- Status priority maximizes buildup without a minimum gain per level.
+- AR and casting keep a one-unit cost. AR + status counts 0.1 buildup as one
+  return unit and combines it with AR against one level cost.

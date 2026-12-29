@@ -21,22 +21,14 @@ export const controlDescriptions: Record<string, string> = {
     "Apply two-handed Strength requirements (1.5× where applicable). Reforged does not use the vanilla two-handed Strength AR bonus; the separate combat damage bonus is not modeled.",
   "Group by type":
     "Group matching weapons by weapon category instead of showing one combined list.",
-  "Numeric scaling":
-    "Replace letter grades (S, A, B, C, D, E) with the numeric scaling coefficient derived from regulation.bin at the selected upgrade level, displayed as a percentage-style number (e.g. 1.365 → 136.5). This is not the amount of AR gained.",
   "Show damage split":
     "Show separate physical, magic, fire, lightning and holy attack values in addition to total AR.",
   "Split base and scaling damage":
     "Display base damage and attribute-derived scaling as separate values (e.g. 60 + 165) in each applicable damage column, rather than their sum.",
-  "Show scaling damage as percentage":
-    "Show scaling contribution as a percentage of base damage rather than raw scaling AR. Total AR remains an attack rating.",
-  "Include Arcane buildup bonus":
-    "Include Arcane's additional status buildup scaling where supported by the weapon and regulation data.",
   "Scaling efficiency colours":
     "Colour AR scaling contributions, attribute scaling and spell scaling by marginal gains: efficient, diminishing, severe or capped.",
   "Scaling efficiency tooltips":
     "Show numerical next-point gains and estimated soft, practical and mathematical hard caps when hovering scaling values.",
-  "Background calculations":
-    "Use a background worker for sufficiently large uncached weapon calculations to reduce main-thread work. Results use the same calculator.",
   "Calculator help tooltips":
     "Show explanations for calculator controls and column headings when hovering. Independent of scaling efficiency tooltips; saved on this browser.",
   "Include DLC weapons": "Include weapons marked as DLC in the database.",
@@ -94,13 +86,13 @@ export function columnHelp(group: string, key: string): string {
   if (key.endsWith("Requirement"))
     return "Minimum attribute required to wield this weapon effectively; red indicates an unmet requirement.";
   if (key.endsWith("Scaling"))
-    return "Weapon scaling coefficient for this attribute at the selected upgrade, shown as a grade or numeric value.";
+    return "Weapon scaling coefficient for this attribute at the selected upgrade, shown numerically (1.365 is displayed as 136.5).";
   if (key.endsWith("GuardCutRate"))
     return "Percentage of this damage or buildup negated while guarding.";
   if (key.endsWith("WeakRate")) return "Damage modifier against this enemy category.";
   if (group === "statusEffects")
     return "Amount of this status buildup from the weapon, not immediate damage or proc damage.";
   if (group === "attack")
-    return "Attack rating for this damage type; display may show base and scaling separately or as a percentage.";
+    return "Attack rating for this damage type. Base and scaling damage can be shown separately.";
   return "Weapon statistic from the current regulation and calculator settings.";
 }
