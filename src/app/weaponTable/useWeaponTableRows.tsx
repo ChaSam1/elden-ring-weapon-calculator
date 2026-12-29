@@ -1,5 +1,9 @@
 import { getStartingClass } from "../../calculator/startingClasses.ts";
-import { availableAttributePoints, spentAttributePoints, type AttributeInvestment } from "../../calculator/attributeInvestment.ts";
+import {
+  availableAttributePoints,
+  spentAttributePoints,
+  type AttributeInvestment,
+} from "../../calculator/attributeInvestment.ts";
 import { measureWork } from "../performanceMetrics.ts";
 import { useDeferredValue, useMemo } from "react";
 import { useAttackRows } from "./useAttackRows.ts";
@@ -90,7 +94,10 @@ const useWeaponTableRows = ({
   // busy rendering
   const numericFilters = useDeferredValue(options.numericFilters);
   const pinnedKeys = useDeferredValue(options.pinnedKeys);
-  const investmentInputs = useMemo(() => ({ invested: options.attributes, investment: options.attributeInvestment }), [options.attributes, options.attributeInvestment]);
+  const investmentInputs = useMemo(
+    () => ({ invested: options.attributes, investment: options.attributeInvestment }),
+    [options.attributes, options.attributeInvestment],
+  );
   const deferredInputs = useDeferredValue(investmentInputs);
   const { invested, investment } = backgroundCalculations ? investmentInputs : deferredInputs;
   // Rune bonuses are prediction inputs only; real rows and filters use entered stats.
@@ -103,7 +110,9 @@ const useWeaponTableRows = ({
   const effectiveOnly = useDeferredValue(options.effectiveOnly);
   const includeDLC = useDeferredValue(options.includeDLC);
   const deferredIncludeArcaneBonus = useDeferredValue(options.includeArcaneBonus);
-  const includeArcaneBonus = backgroundCalculations ? options.includeArcaneBonus : deferredIncludeArcaneBonus;
+  const includeArcaneBonus = backgroundCalculations
+    ? options.includeArcaneBonus
+    : deferredIncludeArcaneBonus;
   const selectedWeapons = useDeferredValue(options.selectedWeapons);
 
   const specialUpgradeLevel = toSpecialUpgradeLevel(regularUpgradeLevel);
@@ -120,48 +129,96 @@ const useWeaponTableRows = ({
     return tmp;
   }, [weapons]);
 
-  const scenario = useMemo<AttackScenario>(() => ({
-    attributes, investedAttributes: invested, remainingAttributePoints, investmentPriority: investment.priority,
-    runeBonuses: investment.graftedRunesEnabled ? investment.graftedRunes : undefined,
-    startingMinimums: getStartingClass(investment.startingClass)?.attributes,
-    investmentOverBudget: investment.budget !== null && spentAttributePoints(invested, investment) > investment.budget,
-    twoHanding, regularUpgradeLevel, specialUpgradeLevel, maxSpecialUpgradeLevel,
-    disableTwoHandingAttackPowerBonus: regulationVersion.disableTwoHandingAttackPowerBonus,
-    includeArcaneBonus, ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty,
-  }), [attributes, invested, investment, remainingAttributePoints, twoHanding, regularUpgradeLevel, specialUpgradeLevel, regulationVersion, includeArcaneBonus]);
+  const scenario = useMemo<AttackScenario>(
+    () => ({
+      attributes,
+      investedAttributes: invested,
+      remainingAttributePoints,
+      investmentPriority: investment.priority,
+      runeBonuses: investment.graftedRunesEnabled ? investment.graftedRunes : undefined,
+      startingMinimums: getStartingClass(investment.startingClass)?.attributes,
+      investmentOverBudget:
+        investment.budget !== null &&
+        spentAttributePoints(invested, investment) > investment.budget,
+      twoHanding,
+      regularUpgradeLevel,
+      specialUpgradeLevel,
+      maxSpecialUpgradeLevel,
+      disableTwoHandingAttackPowerBonus: regulationVersion.disableTwoHandingAttackPowerBonus,
+      includeArcaneBonus,
+      ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty,
+    }),
+    [
+      attributes,
+      invested,
+      investment,
+      remainingAttributePoints,
+      twoHanding,
+      regularUpgradeLevel,
+      specialUpgradeLevel,
+      regulationVersion,
+      includeArcaneBonus,
+    ],
+  );
 
   const effectiveAttributes = effectiveOnly ? attributes : undefined;
   const effectiveTwoHanding = effectiveOnly && twoHanding;
   const filteredWeapons = useMemo(() => {
-    return measureWork("weapon filters", () => filterWeapons(weapons, {
-      weaponTypes: disableWeaponTypeFilter
-        ? new Set()
-        : new Set(weaponTypes.filter((weaponType) => allWeaponTypes.includes(weaponType))),
-      affinityIds: new Set(
-        affinityIds.filter((affinityId) => regulationVersion.affinityOptions.has(affinityId)),
-      ),
-      effectiveWithAttributes: effectiveAttributes,
-      includeDLC,
-      twoHanding: effectiveTwoHanding,
-      uninfusableWeaponTypes,
-      selectedWeapons: selectedWeapons.reduce(
-        (acc, weapon) => (acc.add(weapon.value), acc),
-        new Set<string>(),
-      ),
-    }));
-  }, [weapons, disableWeaponTypeFilter, weaponTypes, affinityIds, regulationVersion,
-    effectiveAttributes, includeDLC, effectiveTwoHanding, uninfusableWeaponTypes, selectedWeapons]);
+    return measureWork("weapon filters", () =>
+      filterWeapons(weapons, {
+        weaponTypes: disableWeaponTypeFilter
+          ? new Set()
+          : new Set(weaponTypes.filter((weaponType) => allWeaponTypes.includes(weaponType))),
+        affinityIds: new Set(
+          affinityIds.filter((affinityId) => regulationVersion.affinityOptions.has(affinityId)),
+        ),
+        effectiveWithAttributes: effectiveAttributes,
+        includeDLC,
+        twoHanding: effectiveTwoHanding,
+        uninfusableWeaponTypes,
+        selectedWeapons: selectedWeapons.reduce(
+          (acc, weapon) => (acc.add(weapon.value), acc),
+          new Set<string>(),
+        ),
+      }),
+    );
+  }, [
+    weapons,
+    disableWeaponTypeFilter,
+    weaponTypes,
+    affinityIds,
+    regulationVersion,
+    effectiveAttributes,
+    includeDLC,
+    effectiveTwoHanding,
+    uninfusableWeaponTypes,
+    selectedWeapons,
+  ]);
 
   const requiredWeapons = useMemo(() => {
     if (!pinnedKeys.length) return filteredWeapons;
     const pins = new Set(pinnedKeys);
-    return [...new Set([...filteredWeapons, ...weapons.filter(weapon => pins.has(weaponKey(weapon)))])];
+    return [
+      ...new Set([...filteredWeapons, ...weapons.filter((weapon) => pins.has(weaponKey(weapon)))]),
+    ];
   }, [filteredWeapons, weapons, pinnedKeys]);
-  const { rows: attackRows, pending: calculating } = useAttackRows(weapons, requiredWeapons, scenario, backgroundCalculations);
-  const calculatedRows = useMemo(() => calculating ? [] : filteredWeapons.map(weapon => attackRows.get(weapon)!),
-    [filteredWeapons, attackRows, calculating]);
-  const filteredRows = useMemo(() => measureWork("numeric filters", () => calculatedRows.filter(row => matchesNumeric(row, numericFilters))),
-    [calculatedRows, numericFilters]);
+  const { rows: attackRows, pending: calculating } = useAttackRows(
+    weapons,
+    requiredWeapons,
+    scenario,
+    backgroundCalculations,
+  );
+  const calculatedRows = useMemo(
+    () => (calculating ? [] : filteredWeapons.map((weapon) => attackRows.get(weapon)!)),
+    [filteredWeapons, attackRows, calculating],
+  );
+  const filteredRows = useMemo(
+    () =>
+      measureWork("numeric filters", () =>
+        calculatedRows.filter((row) => matchesNumeric(row, numericFilters)),
+      ),
+    [calculatedRows, numericFilters],
+  );
 
   const [attackPowerTypes, weakRateTypes, spellScaling] = useMemo(() => {
     const includedDamageTypes = new Set<AttackPowerType>();
@@ -202,7 +259,7 @@ const useWeaponTableRows = ({
       const key = weaponKey(weapon);
       if (pinnedSet.has(key)) byKey.set(key, selectedByKey.get(key) ?? attackRows.get(weapon)!);
     }
-    return pinnedKeys.flatMap(key => {
+    return pinnedKeys.flatMap((key) => {
       const row = byKey.get(key);
       return row ? [row] : [];
     });
@@ -220,36 +277,43 @@ const useWeaponTableRows = ({
     [[...weakRateTypes].sort().join(",")],
   );
 
-  const rowGroups = useMemo<WeaponTableRowGroup[]>(() => measureWork("sort / group / paginate", () => {
-    if (groupWeaponTypes) {
-      const rowsByWeaponType: { [weaponType in WeaponType]?: WeaponTableRowData[] } = {};
-      filteredRows.forEach((row) => {
-        const [weapon] = row;
-        (rowsByWeaponType[weapon.weaponType] ??= []).push(row);
-      });
-
-      const rowGroups: WeaponTableRowGroup[] = [];
-      allWeaponTypes.forEach((weaponType) => {
-        if (weaponType in rowsByWeaponType) {
-          rowGroups.push({
-            key: weaponType.toString(),
-            name: weaponTypeLabels.get(weaponType)!,
-            rows: sortWeapons(rowsByWeaponType[weaponType]!, sortBy, reverse, secondarySort),
+  const rowGroups = useMemo<WeaponTableRowGroup[]>(
+    () =>
+      measureWork("sort / group / paginate", () => {
+        if (groupWeaponTypes) {
+          const rowsByWeaponType: { [weaponType in WeaponType]?: WeaponTableRowData[] } = {};
+          filteredRows.forEach((row) => {
+            const [weapon] = row;
+            (rowsByWeaponType[weapon.weaponType] ??= []).push(row);
           });
-        }
-      });
-      return rowGroups;
-    }
 
-    return filteredRows.length
-      ? [
-          {
-            key: "allWeapons",
-            rows: sortWeapons(filteredRows, sortBy, reverse, secondarySort).slice(offset, limit),
-          },
-        ]
-      : [];
-  }), [filteredRows, reverse, sortBy, groupWeaponTypes, offset, limit, secondarySort]);
+          const rowGroups: WeaponTableRowGroup[] = [];
+          allWeaponTypes.forEach((weaponType) => {
+            if (weaponType in rowsByWeaponType) {
+              rowGroups.push({
+                key: weaponType.toString(),
+                name: weaponTypeLabels.get(weaponType)!,
+                rows: sortWeapons(rowsByWeaponType[weaponType]!, sortBy, reverse, secondarySort),
+              });
+            }
+          });
+          return rowGroups;
+        }
+
+        return filteredRows.length
+          ? [
+              {
+                key: "allWeapons",
+                rows: sortWeapons(filteredRows, sortBy, reverse, secondarySort).slice(
+                  offset,
+                  limit,
+                ),
+              },
+            ]
+          : [];
+      }),
+    [filteredRows, reverse, sortBy, groupWeaponTypes, offset, limit, secondarySort],
+  );
 
   return {
     rowGroups,

@@ -13,7 +13,7 @@ export type RegulationDataJson = EncodedRegulationDataJson | PackedRegulationDat
 export function packRegulationData(data: EncodedRegulationDataJson): PackedRegulationDataJson {
   const weaponShapes: string[][] = [];
   const ids = new Map<string, number>();
-  const weapons = data.weapons.map(weapon => {
+  const weapons = data.weapons.map((weapon) => {
     // Match JSON.stringify: optional undefined values are not emitted.
     const entries = Object.entries(weapon).filter(([, value]) => value !== undefined);
     const keys = entries.map(([key]) => key);
@@ -32,11 +32,19 @@ export function packRegulationData(data: EncodedRegulationDataJson): PackedRegul
 export function unpackRegulationData(data: RegulationDataJson): EncodedRegulationDataJson {
   if (!("weaponEncoding" in data)) return data;
   const { weaponEncoding, weaponShapes, weapons, ...rest } = data;
-  if (weaponEncoding !== "shape-rows-v1" || !Array.isArray(weaponShapes) || !Array.isArray(weapons)) {
+  if (
+    weaponEncoding !== "shape-rows-v1" ||
+    !Array.isArray(weaponShapes) ||
+    !Array.isArray(weapons)
+  ) {
     throw new Error("Unsupported regulation weapon encoding");
   }
   for (const shape of weaponShapes) {
-    if (!Array.isArray(shape) || shape.some(key => typeof key !== "string") || new Set(shape).size !== shape.length) {
+    if (
+      !Array.isArray(shape) ||
+      shape.some((key) => typeof key !== "string") ||
+      new Set(shape).size !== shape.length
+    ) {
       throw new Error("Invalid regulation weapon shape");
     }
   }
@@ -49,7 +57,9 @@ export function unpackRegulationData(data: RegulationDataJson): EncodedRegulatio
       throw new Error(`Invalid regulation weapon row shape ${index}`);
     }
     // fromEntries creates own data properties, including keys such as __proto__.
-    return Object.fromEntries(shape.map((key, i) => [key, row[i + 1]])) as unknown as EncodedWeaponJson;
+    return Object.fromEntries(
+      shape.map((key, i) => [key, row[i + 1]]),
+    ) as unknown as EncodedWeaponJson;
   });
   return { ...rest, weapons: decoded };
 }

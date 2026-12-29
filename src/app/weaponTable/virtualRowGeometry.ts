@@ -1,5 +1,8 @@
 // Heights are measured in CSS pixels. Offsets include the end sentinel.
-export function rowOffsets(estimates: readonly number[], measured: ReadonlyMap<number, number>): number[] {
+export function rowOffsets(
+  estimates: readonly number[],
+  measured: ReadonlyMap<number, number>,
+): number[] {
   const offsets = [0];
   for (let i = 0; i < estimates.length; i++) {
     offsets.push(offsets[i] + (measured.get(i) ?? estimates[i]));
@@ -20,7 +23,12 @@ export function rowIndexAt(offsets: readonly number[], y: number): number {
   return lo;
 }
 
-export function virtualRange(offsets: readonly number[], top: number, height: number, overscan = 320) {
+export function virtualRange(
+  offsets: readonly number[],
+  top: number,
+  height: number,
+  overscan = 320,
+) {
   const count = offsets.length - 1;
   if (count <= 0) return { start: 0, end: 0, before: 0, after: 0 };
   const start = rowIndexAt(offsets, Math.max(0, top - overscan));

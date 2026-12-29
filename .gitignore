@@ -36,3 +36,9 @@ buildData.env
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# Local generated validation output
+/test-results/
+/playwright-report/
+/validation-logs/
+/reports/validation/

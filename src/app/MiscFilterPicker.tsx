@@ -26,7 +26,7 @@ function MiscFilterPicker({
       {showIncludeDLC && (
         <FormControlLabel
           label="Include DLC weapons"
-          title={help(controlDescriptions["Include DLC weapons"]) }
+          title={help(controlDescriptions["Include DLC weapons"])}
           sx={{ display: "block", mr: 0, my: "-4px" }}
           control={
             <Checkbox
@@ -40,7 +40,7 @@ function MiscFilterPicker({
       )}
       <FormControlLabel
         label="Effective only"
-          title={help(controlDescriptions["Effective only"]) }
+        title={help(controlDescriptions["Effective only"])}
         sx={{ display: "block", mr: 0, my: "-4px" }}
         control={
           <Checkbox

@@ -269,7 +269,7 @@ export function getShortAttributeLabel(attribute: Attribute) {
 }
 
 export function getEnemyTypeLabel(type: WeakRateType) {
-  switch(type) {
+  switch (type) {
     case WeakRateType.A:
       return "Void";
     case WeakRateType.B:
@@ -286,7 +286,7 @@ export function getEnemyTypeLabel(type: WeakRateType) {
 }
 
 export function getReforgedEnemyTypeLabel(type: WeakRateType) {
-  switch(type) {
+  switch (type) {
     case WeakRateType.A:
       return "Void";
     case WeakRateType.B:

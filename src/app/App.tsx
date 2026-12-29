@@ -2,7 +2,13 @@ import type { OptimizerContext } from "../calculator/attributeOptimizer.ts";
 import { maxSpecialUpgradeLevel, toSpecialUpgradeLevel } from "./uiUtils.ts";
 import { objectiveAvailability } from "../calculator/jointInvestment.ts";
 import { ControlHelpContext } from "./controlHelp.ts";
-import { normalizeNumericFilters, normalizePins, readSetting, readJSON, writeSetting } from "./settingsValidation.ts";
+import {
+  normalizeNumericFilters,
+  normalizePins,
+  readSetting,
+  readJSON,
+  writeSetting,
+} from "./settingsValidation.ts";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -24,7 +30,12 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBackRounded";
 import WeaponListSettings from "./WeaponListSettings.tsx";
 import WeaponTable from "./weaponTable/WeaponTable.tsx";
 import type { NumericFilters } from "./weaponTable/weaponInsights.ts";
-import { loadSecondary, readStored, saveStored, type SecondarySort } from "./weaponTable/tablePreferences.ts";
+import {
+  loadSecondary,
+  readStored,
+  saveStored,
+  type SecondarySort,
+} from "./weaponTable/tablePreferences.ts";
 import useWeaponTableRows from "./weaponTable/useWeaponTableRows.tsx";
 import theme from "./theme.ts";
 import regulationVersions from "./regulationVersions.tsx";
@@ -151,22 +162,33 @@ export default function App() {
     setSelectedWeapons,
   } = useAppState();
   const [showScalingEfficiency, setShowScalingEfficiency] = useState(() => {
-    try { return readSetting("err-scaling-efficiency-v1") !== "false"; }
-    catch { return true; }
+    try {
+      return readSetting("err-scaling-efficiency-v1") !== "false";
+    } catch {
+      return true;
+    }
   });
   useEffect(() => {
-    try { writeSetting("err-scaling-efficiency-v1", String(showScalingEfficiency)); }
-    catch { /* optional storage */ }
+    try {
+      writeSetting("err-scaling-efficiency-v1", String(showScalingEfficiency));
+    } catch {
+      /* optional storage */
+    }
   }, [showScalingEfficiency]);
   const [showScalingTooltips, setShowScalingTooltips] = useState(() => {
     try {
       const stored = readSetting("err-scaling-efficiency-tooltips-v1");
       return (stored ?? readSetting("err-scaling-efficiency-v1")) !== "false";
-    } catch { return true; }
+    } catch {
+      return true;
+    }
   });
   useEffect(() => {
-    try { writeSetting("err-scaling-efficiency-tooltips-v1", String(showScalingTooltips)); }
-    catch { /* optional storage */ }
+    try {
+      writeSetting("err-scaling-efficiency-tooltips-v1", String(showScalingTooltips));
+    } catch {
+      /* optional storage */
+    }
   }, [showScalingTooltips]);
 
   const { isMobile, menuOpen, menuOpenMobile, onMenuOpenChanged } = useMenuState();
@@ -178,27 +200,65 @@ export default function App() {
 
   const regulationVersion = regulationVersions[regulationVersionName];
 
-  const [showControlHelp, setShowControlHelp] = useState(() => readStored<boolean>("err-control-help-v1", false) === true);
+  const [showControlHelp, setShowControlHelp] = useState(
+    () => readStored<boolean>("err-control-help-v1", false) === true,
+  );
   useEffect(() => saveStored("err-control-help-v1", showControlHelp), [showControlHelp]);
-  const [backgroundCalculations, setBackgroundCalculations] = useState(() => readStored<boolean>("err-background-calculations-v1", false) === true);
-  useEffect(() => saveStored("err-background-calculations-v1", backgroundCalculations), [backgroundCalculations]);
-  const [numericFilters,setNumericFilters]=useState<NumericFilters>(()=>normalizeNumericFilters(readJSON("err-numeric-filters-v1")));
-  const [secondarySort,setSecondarySort]=useState<SecondarySort|undefined>(loadSecondary);
-  useEffect(()=>saveStored("err-secondary-sort-v1",secondarySort??null),[secondarySort]);
-  useEffect(()=>saveStored("err-numeric-filters-v1",numericFilters),[numericFilters]);
-  const [savedPins,setSavedPins]=useState<Record<string,string[]>>(()=>{
+  const [backgroundCalculations, setBackgroundCalculations] = useState(
+    () => readStored<boolean>("err-background-calculations-v1", false) === true,
+  );
+  useEffect(
+    () => saveStored("err-background-calculations-v1", backgroundCalculations),
+    [backgroundCalculations],
+  );
+  const [numericFilters, setNumericFilters] = useState<NumericFilters>(() =>
+    normalizeNumericFilters(readJSON("err-numeric-filters-v1")),
+  );
+  const [secondarySort, setSecondarySort] = useState<SecondarySort | undefined>(loadSecondary);
+  useEffect(() => saveStored("err-secondary-sort-v1", secondarySort ?? null), [secondarySort]);
+  useEffect(() => saveStored("err-numeric-filters-v1", numericFilters), [numericFilters]);
+  const [savedPins, setSavedPins] = useState<Record<string, string[]>>(() => {
     return normalizePins(readJSON("err-pinned-weapons-v1"), Object.keys(regulationVersions));
   });
-  useEffect(()=>{try{writeSetting("err-pinned-weapons-v1",JSON.stringify(savedPins));}catch{/* optional */}},[savedPins]);
-  const pinnedKeys=useMemo(()=>savedPins[regulationVersionName]??[],[savedPins,regulationVersionName]);
-  const togglePin = useCallback((id: string) => {
-    setSavedPins(prev => {
-      const current = prev[regulationVersionName] ?? [];
-      return { ...prev, [regulationVersionName]: current.includes(id) ? current.filter(x => x !== id) : [...current, id] };
-    });
-  }, [regulationVersionName]);
-  const { rowGroups, attackPowerTypes, weakRateTypes, spellScaling, total, allFilteredRows, pinnedRows, calculating } = useWeaponTableRows({
-    numericFilters, pinnedKeys, secondarySort, backgroundCalculations,
+  useEffect(() => {
+    try {
+      writeSetting("err-pinned-weapons-v1", JSON.stringify(savedPins));
+    } catch {
+      /* optional */
+    }
+  }, [savedPins]);
+  const pinnedKeys = useMemo(
+    () => savedPins[regulationVersionName] ?? [],
+    [savedPins, regulationVersionName],
+  );
+  const togglePin = useCallback(
+    (id: string) => {
+      setSavedPins((prev) => {
+        const current = prev[regulationVersionName] ?? [];
+        return {
+          ...prev,
+          [regulationVersionName]: current.includes(id)
+            ? current.filter((x) => x !== id)
+            : [...current, id],
+        };
+      });
+    },
+    [regulationVersionName],
+  );
+  const {
+    rowGroups,
+    attackPowerTypes,
+    weakRateTypes,
+    spellScaling,
+    total,
+    allFilteredRows,
+    pinnedRows,
+    calculating,
+  } = useWeaponTableRows({
+    numericFilters,
+    pinnedKeys,
+    secondarySort,
+    backgroundCalculations,
     weapons,
     regulationVersion,
     offset,
@@ -219,19 +279,43 @@ export default function App() {
     selectedWeapons,
   });
 
-  const optimizerContext = useMemo<OptimizerContext>(() => ({
-    investment: attributeInvestment,
-    scenario: { attributes, twoHanding, regularUpgradeLevel: upgradeLevel, specialUpgradeLevel: toSpecialUpgradeLevel(upgradeLevel), maxSpecialUpgradeLevel, disableTwoHandingAttackPowerBonus: regulationVersion.disableTwoHandingAttackPowerBonus, includeArcaneBonus, ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty },
-  }), [attributeInvestment, attributes, twoHanding, upgradeLevel, regulationVersion, includeArcaneBonus]);
+  const optimizerContext = useMemo<OptimizerContext>(
+    () => ({
+      // Player-facing optimizers always use the fixed efficient policy.
+      investment: { ...attributeInvestment, strategy: "efficient", returns: undefined },
+      scenario: {
+        attributes,
+        twoHanding,
+        regularUpgradeLevel: upgradeLevel,
+        specialUpgradeLevel: toSpecialUpgradeLevel(upgradeLevel),
+        maxSpecialUpgradeLevel,
+        disableTwoHandingAttackPowerBonus: regulationVersion.disableTwoHandingAttackPowerBonus,
+        includeArcaneBonus,
+        ineffectiveAttributePenalty: regulationVersion.ineffectiveAttributePenalty,
+      },
+    }),
+    [
+      attributeInvestment,
+      attributes,
+      twoHanding,
+      upgradeLevel,
+      regulationVersion,
+      includeArcaneBonus,
+    ],
+  );
 
   const investmentObjectives = useMemo(() => {
-    let ar = false, spell = false;
+    let ar = false,
+      spell = false,
+      status = false;
     for (const [weapon, result] of allFilteredRows) {
       const available = objectiveAvailability(weapon, result);
-      ar ||= available.ar; spell ||= available.spell;
-      if (ar && spell) break;
+      ar ||= available.ar;
+      spell ||= available.spell;
+      status ||= !!available.status;
+      if (ar && spell && status) break;
     }
-    return { ar, spell };
+    return { ar, spell, status };
   }, [allFilteredRows]);
 
   const tablePlaceholder = useMemo(
@@ -295,7 +379,8 @@ export default function App() {
         onPin={togglePin}
         filters={numericFilters}
         onFilters={setNumericFilters}
-        secondarySort={secondarySort} onSecondarySort={setSecondarySort}
+        secondarySort={secondarySort}
+        onSecondarySort={setSecondarySort}
         placeholder={tablePlaceholder}
         footer={tableFooter}
         sortBy={sortBy}
@@ -361,125 +446,135 @@ export default function App() {
 
   return (
     <ControlHelpContext.Provider value={showControlHelp}>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
 
-      <AppBar
-        menuOpen={isMobile ? menuOpenMobile : menuOpen}
-        onMenuOpenChanged={onMenuOpenChanged}
-      />
-      <TutorialButtons />
+        <AppBar
+          menuOpen={isMobile ? menuOpenMobile : menuOpen}
+          onMenuOpenChanged={onMenuOpenChanged}
+        />
+        <TutorialButtons />
 
-      <Divider />
+        <Divider />
 
-      <Box
-        display="grid"
-        sx={(theme) => ({
-          px: 2,
-          py: 3,
-          [theme.breakpoints.up("sm")]: {
-            px: 3,
-          },
-          [theme.breakpoints.up("md")]: {
-            gridTemplateColumns: menuOpen ? `320px 1fr` : "1fr",
-            alignContent: "start",
-            alignItems: "start",
-            gap: 2,
-            px: 3,
-          },
-        })}
-      >
-        {menuOpen && (
-          <Box
-            display="grid"
-            sx={(theme) => ({
-              [theme.breakpoints.down("md")]: {
-                display: "none",
-              },
+        <Box
+          display="grid"
+          sx={(theme) => ({
+            px: 2,
+            py: 3,
+            [theme.breakpoints.up("sm")]: {
+              px: 3,
+            },
+            [theme.breakpoints.up("md")]: {
+              gridTemplateColumns: menuOpen ? `320px 1fr` : "1fr",
+              alignContent: "start",
+              alignItems: "start",
               gap: 2,
-            })}
-          >
-            {drawerContent}
-          </Box>
-        )}
-
-        <Drawer
-          variant="temporary"
-          open={menuOpenMobile}
-          onClose={() => onMenuOpenChanged(false)}
-          ModalProps={{ keepMounted: true }}
-          sx={{
-            display: { xs: "block", md: "none" },
-            "& .MuiDrawer-paper": { boxSizing: "border-box", width: "368px", maxWidth: "100vw" },
-          }}
+              px: 3,
+            },
+          })}
         >
-          <Toolbar>
-            <IconButton
-              size="large"
-              color="inherit"
-              edge="start"
-              role="checkbox"
-              aria-label="Close Menu"
-              title={showControlHelp ? "Close the filter sidebar." : undefined}
-              sx={{ mr: 1 }}
-              onClick={() => onMenuOpenChanged(false)}
+          {menuOpen && (
+            <Box
+              display="grid"
+              sx={(theme) => ({
+                [theme.breakpoints.down("md")]: {
+                  display: "none",
+                },
+                gap: 2,
+              })}
             >
-              <ArrowBackIcon />
-            </IconButton>
-          </Toolbar>
+              {drawerContent}
+            </Box>
+          )}
 
-          <Divider />
+          <Drawer
+            variant="temporary"
+            open={menuOpenMobile}
+            onClose={() => onMenuOpenChanged(false)}
+            ModalProps={{ keepMounted: true }}
+            sx={{
+              display: { xs: "block", md: "none" },
+              "& .MuiDrawer-paper": { boxSizing: "border-box", width: "368px", maxWidth: "100vw" },
+            }}
+          >
+            <Toolbar>
+              <IconButton
+                size="large"
+                color="inherit"
+                edge="start"
+                role="checkbox"
+                aria-label="Close Menu"
+                title={showControlHelp ? "Close the filter sidebar." : undefined}
+                sx={{ mr: 1 }}
+                onClick={() => onMenuOpenChanged(false)}
+              >
+                <ArrowBackIcon />
+              </IconButton>
+            </Toolbar>
 
-          <Box display="grid" sx={{ gap: 2, p: 3 }}>
-            {drawerContent}
+            <Divider />
+
+            <Box display="grid" sx={{ gap: 2, p: 3 }}>
+              {drawerContent}
+            </Box>
+          </Drawer>
+
+          <Box display="grid" sx={{ gap: 2 }}>
+            <WeaponListSettings
+              showControlHelp={showControlHelp}
+              onShowControlHelpChanged={setShowControlHelp}
+              backgroundCalculations={backgroundCalculations}
+              onBackgroundCalculationsChanged={setBackgroundCalculations}
+              showScalingEfficiency={showScalingEfficiency}
+              showScalingTooltips={showScalingTooltips}
+              onShowScalingEfficiencyChanged={setShowScalingEfficiency}
+              onShowScalingTooltipsChanged={setShowScalingTooltips}
+              breakpoint={menuOpen ? "lg" : "md"}
+              attributes={attributes}
+              attributeInvestment={attributeInvestment}
+              investmentObjectives={investmentObjectives}
+              onAttributeInvestmentChanged={setAttributeInvestment}
+              onResetOffensiveAttributes={resetOffensiveAttributes}
+              twoHanding={twoHanding}
+              upgradeLevel={upgradeLevel}
+              maxUpgradeLevel={regulationVersion.maxUpgradeLevel}
+              splitDamage={splitDamage}
+              showBaseDamage={showBaseDamage}
+              groupWeaponTypes={groupWeaponTypes}
+              numericalScaling={numericalScaling}
+              showScalingAsPercent={showScalingAsPercent}
+              includeArcaneBonus={includeArcaneBonus}
+              showIncludeArcaneBonus={showIncludeArcaneBonus}
+              onAttributeChanged={setAttribute}
+              onTwoHandingChanged={setTwoHanding}
+              onUpgradeLevelChanged={setUpgradeLevel}
+              onSplitDamageChanged={setSplitDamage}
+              onShowBaseDamageChanged={setShowBaseDamage}
+              onShowScalingAsPercentChanged={setShowScalingAsPercent}
+              onGroupWeaponTypesChanged={setGroupWeaponTypes}
+              onNumericalScalingChanged={setNumericalScaling}
+              onIncludeArcaneBonusChanged={setIncludeArcaneBonus}
+            />
+
+            {canUndoOptimization && (
+              <Box>
+                <Button
+                  size="small"
+                  onClick={undoOptimization}
+                  aria-label="Undo last attribute optimization"
+                >
+                  Undo
+                </Button>
+              </Box>
+            )}
+            {mainContent}
+
+            <BugReportContact />
+            <Footer />
           </Box>
-        </Drawer>
-
-        <Box display="grid" sx={{ gap: 2 }}>
-          <WeaponListSettings
-            showControlHelp={showControlHelp}
-            onShowControlHelpChanged={setShowControlHelp}
-            backgroundCalculations={backgroundCalculations}
-            onBackgroundCalculationsChanged={setBackgroundCalculations}
-            showScalingEfficiency={showScalingEfficiency}
-            showScalingTooltips={showScalingTooltips}
-            onShowScalingEfficiencyChanged={setShowScalingEfficiency}
-            onShowScalingTooltipsChanged={setShowScalingTooltips}
-            breakpoint={menuOpen ? "lg" : "md"}
-            attributes={attributes}
-            attributeInvestment={attributeInvestment}
-            investmentObjectives={investmentObjectives}
-            onAttributeInvestmentChanged={setAttributeInvestment}
-            onResetOffensiveAttributes={resetOffensiveAttributes}
-            twoHanding={twoHanding}
-            upgradeLevel={upgradeLevel}
-            maxUpgradeLevel={regulationVersion.maxUpgradeLevel}
-            splitDamage={splitDamage}
-            showBaseDamage={showBaseDamage}
-            groupWeaponTypes={groupWeaponTypes}
-            numericalScaling={numericalScaling}
-            showScalingAsPercent={showScalingAsPercent}
-            includeArcaneBonus={includeArcaneBonus}
-            showIncludeArcaneBonus={showIncludeArcaneBonus}
-            onAttributeChanged={setAttribute}
-            onTwoHandingChanged={setTwoHanding}
-            onUpgradeLevelChanged={setUpgradeLevel}
-            onSplitDamageChanged={setSplitDamage}
-            onShowBaseDamageChanged={setShowBaseDamage}
-            onShowScalingAsPercentChanged={setShowScalingAsPercent}
-            onGroupWeaponTypesChanged={setGroupWeaponTypes}
-            onNumericalScalingChanged={setNumericalScaling}
-            onIncludeArcaneBonusChanged={setIncludeArcaneBonus}
-          />
-
-          {canUndoOptimization&&<Box><Button variant="outlined" size="small" onClick={undoOptimization}>Undo last attribute optimization</Button></Box>}
-          {mainContent}
-
-          <BugReportContact />
-          <Footer />
         </Box>
-      </Box>
-    </ThemeProvider>
+      </ThemeProvider>
     </ControlHelpContext.Provider>
   );
 }

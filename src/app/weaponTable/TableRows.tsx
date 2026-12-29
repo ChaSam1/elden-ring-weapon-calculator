@@ -6,7 +6,12 @@ import ArrowDropUpIcon from "@mui/icons-material/ArrowDropUp";
 import type { SortBy } from "../../search/sortWeapons.ts";
 import type { WeaponTableColumnDef, WeaponTableColumnGroupDef } from "./tableTypes.ts";
 import { equalDataRows, type DataRowProps } from "./rowMemo.ts";
-import { WeaponTableColumn, WeaponTableColumnGroup, WeaponTableColumnHeaderRow, WeaponTableDataRow } from "./tableStyledComponents.tsx";
+import {
+  WeaponTableColumn,
+  WeaponTableColumnGroup,
+  WeaponTableColumnHeaderRow,
+  WeaponTableDataRow,
+} from "./tableStyledComponents.tsx";
 
 /**
  * The row in the weapon table containing headers for each column
@@ -43,7 +48,10 @@ export const ColumnHeaderRow = memo(function ColumnHeaderRow({
           {columns.map((column) => (
             <Box
               key={column.key}
-              title={help(columnHelp(key, column.key) + (column.sortBy ? " Click to sort; click again to reverse." : ""))}
+              title={help(
+                columnHelp(key, column.key) +
+                  (column.sortBy ? " Click to sort; click again to reverse." : ""),
+              )}
               display="grid"
               sx={[
                 {
@@ -81,8 +89,14 @@ export const ColumnHeaderRow = memo(function ColumnHeaderRow({
                   : undefined
               }
             >
-              {isValidElement<{ title?: string; alt?: string }>(column.header) && column.header.props.title && help(columnHelp(key, column.key))
-                ? cloneElement(column.header, { title: `${column.header.props.title} — ${columnHelp(key, column.key)}${column.sortBy ? " Click to sort; click again to reverse." : ""}` })
+              {isValidElement<{ title?: string; alt?: string }>(column.header) &&
+              column.header.props.title &&
+              help(columnHelp(key, column.key))
+                ? cloneElement(column.header, {
+                    title: `${column.header.props.title} — ${columnHelp(key, column.key)}${
+                      column.sortBy ? " Click to sort; click again to reverse." : ""
+                    }`,
+                  })
                 : column.header}
               {column.sortBy === sortBy &&
                 (reverse ? (
@@ -109,7 +123,12 @@ export const DataRow = memo(function DataRow({
   virtualStripe,
 }: DataRowProps) {
   return (
-    <WeaponTableDataRow role="row" data-weapon-row="true" data-virtual-stripe={virtualStripe} aria-rowindex={virtualIndex === undefined ? undefined : virtualIndex + 3}>
+    <WeaponTableDataRow
+      role="row"
+      data-weapon-row="true"
+      data-virtual-stripe={virtualStripe}
+      aria-rowindex={virtualIndex === undefined ? undefined : virtualIndex + 3}
+    >
       {columnGroups.map(({ key, sx, columns }) => (
         <WeaponTableColumnGroup key={key} sx={sx}>
           {columns.map((column) => {
@@ -119,7 +138,11 @@ export const DataRow = memo(function DataRow({
             // column) retains the original styled-component path.
             if (column.sx == null) {
               return (
-                <div key={column.key} role="cell" className={highlight ? "err-table-cell err-table-winner" : "err-table-cell"}>
+                <div
+                  key={column.key}
+                  role="cell"
+                  className={highlight ? "err-table-cell err-table-winner" : "err-table-cell"}
+                >
                   {column.render(row)}
                 </div>
               );
@@ -134,5 +157,5 @@ export const DataRow = memo(function DataRow({
       ))}
     </WeaponTableDataRow>
   );
-}, equalDataRows);
-
+},
+equalDataRows);

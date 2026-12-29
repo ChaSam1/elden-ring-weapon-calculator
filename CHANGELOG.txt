@@ -99,7 +99,7 @@ December 1, 2026 — recommendation exclusion hotfix
 - Supersedes the automatic browsing-filter exclusion described in older entries.
 This release summary describes the intended final behavior. Older cumulative
 entries below preserve development history and may describe superseded
-intermediate behavior or historical validation results.
+intermediate behavior.
 
 Multi-weapon optimization
 -------------------------
@@ -647,8 +647,6 @@ Background workers
 - Share identical decoded upgrade tables to avoid redundant allocations.
 - Preserve numeric precision and calculation inputs through packing and
   decoding; no lossy simplification of weapon statistics.
-- The current packed Reforged database is 2,255,261 bytes raw and
-  approximately 169,784 bytes with local gzip compression.
 - Remove retired registered regulation files from the active release.
 - Historical, unregistered database files can be archived outside public/
   so that they are not unnecessarily included in GitHub Pages deployments.
@@ -718,101 +716,18 @@ regulation database must be deployed together.
   alternatives, effective-stat comparisons, undo guards and worker messages.
 
 ========================================================================
-10. VALIDATION AND CURRENT LIMITATIONS
+10. CURRENT LIMITATIONS
 ========================================================================
 
-Most recent recorded full local build checks (November 28, 2026; before
-the subsequent wiki link fixes):
-
-  Synthetic regression suite              PASS
-  Spell scaling regression tests          PASS
-  Retired regulation settings migration   PASS
-  TypeScript compilation                  PASS
-  Vite production build                   PASS (4.92 seconds)
-
-Most recent completed core-data audit (before the latest spell scaling
-and help tooltip additions, and the subsequent wiki link fixes):
-
-  Registered regulation databases         1
-  Successfully audited databases          1
-  Weapon entries                          6,477
-  Core/hydrated calculation comparisons   12,954
-  Audit errors                            0
-  Audit review items                      0
-  Source/build database match             PASS
-
-The synthetic suite covers 150 decoded weapon fixtures, 150 core/hydrated
-results, 75 attribute pairs for marginal gains/caps, selected baseline
-outputs, sorting, filters, graph caches, settings, presets, column layout,
-virtual row geometry and row memoization.
-
-Added spell scaling regression coverage for all four efficiency stages,
-zero melee base damage, hybrid scaling, unmet requirements, special
-attribute influence, rounding and core/hydrated result equivalence.
-These tests passed in the latest local validation alongside the existing
-weapon AR tests.
-
-The recorded production build completed successfully. Its main JavaScript
-bundle was reported as 677.49 kB (265.75 kB gzip). The follow-up release
-audit could not run because the standalone err-release-audit.cjs script
-was missing from Downloads; this was not a calculator dependency or
-compilation failure. The completed core-data audit results above are
-from the earlier build, not a fresh audit of the latest additions.
-
-Weapon wiki validation (subsequent to the build recorded above):
-  Initial offline routing audit: 6,477 entries, 815 Reforged links,
-  5,662 vanilla links, zero unlinked entries and 29 names flagged for review.
-  The audit compared against an older vanilla database; a flagged name was
-  not necessarily a broken link. These counts predate the follow-up alias
-  corrections and direct article additions and are not final routing totals.
-  The wiki patch sequence passed regression tests on reconstructed source.
-  The maintainer subsequently confirmed that the corrected wiki links work
-  in the local browser after supplying the six remaining direct article URLs.
-  This confirms the tested links, not exhaustive live verification of every
-  external wiki page. The offline audit does not make HTTP requests.
-  No newer complete local release-audit output has been recorded here.
-
-Subsequent optimizer validation (November 28, 2026):
-  The maintainer's local regression output passed the attribute budget,
-  protected rune floors, all 16 starting classes, joint priorities,
-  full-budget optimizer/brute-force and worker message-contract tests.
-  TypeScript passed. A JSX apostrophe lint error was corrected; the
-  maintainer subsequently confirmed the optimizer works in the browser.
-  A local Fire Knight's Fated Longsword +25 result showed:
-    Hero; +4 runes to all five offensive stats; 98 paid points; two-handed;
-    AR priority; no locks; STR 38 / DEX 30 / INT 11 / FAI 44 / ARC 47.
-    Optimal unrounded AR: 546.39; budget efficiency: 100%; 19,033 search
-    transitions in the original optimizer (before tied-path retention).
-  This is a browser result within the calculator model, not a new in-game
-  verification or a claim that every weapon has been exhaustively tested.
-
-Final optimizer enhancements:
-  The reconstructed-source regression suite passed the added minimum-lock
-  brute-force comparisons, tied alternatives, comparison metrics and undo
-  guards, as well as the prior regression suite. Pure calculator/worker
-  TypeScript checks passed. The final full local build, release audit and
-  browser checks for these new controls are required before publishing.
-
-Representative in-game AR reference checked during development:
-  Fire Knight's Fated Longsword +25, one-handed, no conditional buffs
-  STR 23 / DEX 40 / INT 11 / FAI 46 / ARC 50
-  Total AR: 533; physical and fire components each display 80 + 186.
-  Individual displayed components are truncated, so their displayed sum
-  can differ slightly from the displayed total AR.
-
-The recorded checks do not prove every weapon's in-game behavior or every
-Web Worker integration path in a browser. Final production-browser testing,
-including the optional background worker, remains a separate release check.
-Visual confirmation of the horizontal split-damage layout and help tooltip
-behavior is also separate from the automated calculation tests.
-The Vite main-bundle size advisory is still present; it is not a build error.
-Potential overlapping status-buildup correction data has not been changed
-without an independently verified in-game discrepancy.
-
-The recorded audit predates final confirmation of historical database
-archiving and public deployment. The final optimizer enhancements have not
-yet been verified on the maintainer's PC. These notes describe the implemented
-local fork, not a claim that every change is already live on GitHub Pages.
+- Weapon statistics are model estimates, not a complete combat simulation.
+  Conditional buffs, motion values and enemy defenses are outside scope.
+- Automated regression and core-data checks do not establish every weapon's
+  in-game accuracy or browser worker behavior.
+- The optional background calculation worker, tooltips and table layout
+  require separate browser verification.
+- Wiki routing checks do not establish that every external article is live.
+- Potential overlapping status-buildup correction data is not changed
+  without independently verified in-game discrepancies.
 
 Starting class comparison and Rune Level budgets
 ------------------------------------------------
@@ -970,3 +885,31 @@ Build Synergy discovery and Reforged terminology fix
 ========================================================================
 END OF CUMULATIVE CHANGELOG
 ========================================================================
+
+December 28, 2026 — status objectives and cap terminology
+- Add Status buildup and AR + status modes to shared and single optimizers
+  and main budget guidance; normalize each status against fixed references.
+- Treat practical thresholds as diminishing returns rather than true caps.
+- Preserve exact point-budget optimization and existing AR/casting modes.
+- Local full validation required; no regulation regeneration.
+
+December 28, 2026 — efficient investment
+- Add an optional efficient strategy and independent numerical per-level costs
+  for AR, casting and buildup. Search all legal budgets, not just next-point
+  gains; report unused levels and compare against maximum performance.
+- Preserve requirements, locks, protected rune/class floors and priority tiers.
+  Efficient shared builds use signed net-return max-min and arithmetic mean;
+  maximum mode retains the fixed-reference geometric mean.
+- Existing settings retain maximum performance. No database changes.
+
+Button and navigation refinement
+- Replace the weapon-tools navigation buttons with accessible tabs.
+- Centralize restrained button styling and shorten common action labels.
+- Correct the status guidance accumulator type; calculations are unchanged.
+
+Fixed efficient investment
+- Use efficient investment automatically; remove strategy and threshold controls.
+- Apply numerical gain bands consistently: green ≥2, yellow ≥1 and below 2,
+  orange positive and below 1, grey capped or no improving bounded plan.
+- Restore the original gold button accents while retaining tab navigation.
+- Keep the full-budget result as a comparison only. No regulation changes.

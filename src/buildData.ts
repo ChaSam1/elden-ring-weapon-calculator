@@ -608,9 +608,7 @@ function isSupportedWeaponType(wepType: number): wepType is WeaponType {
 }
 
 function parseAttackElementInfluence(row: ParamRow) {
-  const result: NonNullable<
-    EncodedWeaponJson["attackElementInfluence"]
-  > = {};
+  const result: NonNullable<EncodedWeaponJson["attackElementInfluence"]> = {};
 
   const damageTypes = [
     [AttackPowerType.PHYSICAL, "Physics"],
@@ -634,8 +632,7 @@ function parseAttackElementInfluence(row: ParamRow) {
     for (const [attribute, name] of attributes) {
       const enabled = row["is" + name + "Correct_by" + suffix];
 
-      const rate =
-        row["Influence" + name + "CorrectRate_by" + suffix] ?? 100;
+      const rate = row["Influence" + name + "CorrectRate_by" + suffix] ?? 100;
 
       if (enabled && rate !== 100) {
         values[attribute] = rate / 100;
@@ -864,7 +861,7 @@ function parseWeapon(row: ParamRow): EncodedWeaponJson | null {
     reinforceTypeId: row.reinforceTypeId,
     attackElementCorrectId: row.attackElementCorrectId,
     attackElementInfluence: parseAttackElementInfluence(
-      attackElementCorrectParams.get(row.attackElementCorrectId)!
+      attackElementCorrectParams.get(row.attackElementCorrectId)!,
     ),
     calcCorrectGraphIds,
     poise: row.saWeaponDamage,
@@ -1076,7 +1073,7 @@ const calcCorrectGraphIds = new Set([
   defaultStatusCalcCorrectGraphId,
   ...weaponsJson.flatMap((weapon) => Object.values(weapon.calcCorrectGraphIds ?? {})),
 ]);
-if(isReforged) {
+if (isReforged) {
   calcCorrectGraphIds.add(1007); // Arcane status buildup 'bonus' (actually reduces enemy status absorption by this)
 }
 const calcCorrectGraphsJson = Object.fromEntries(
@@ -1167,9 +1164,7 @@ function extractReforgedAttributeBonuses() {
   const staminaCost = [1];
 
   for (let level = 1; level <= 99; level++) {
-    poise.push(readRate(
-      158400 + level, "saAttackPowerRate"
-    ));
+    poise.push(readRate(158400 + level, "saAttackPowerRate"));
 
     const dexId = 158500 + level;
     const crit = readRate(dexId, "physicsAttackRate");
@@ -1178,7 +1173,7 @@ function extractReforgedAttributeBonuses() {
       "magicAttackRate",
       "fireAttackRate",
       "thunderAttackRate",
-      "darkAttackRate"
+      "darkAttackRate",
     ]) {
       if (Math.abs(readRate(dexId, field) - crit) > 0.00001) {
         throw new Error("Unequal critical multipliers: " + dexId);
@@ -1193,9 +1188,7 @@ function extractReforgedAttributeBonuses() {
 }
 
 const regulationDataJson: EncodedRegulationDataJson = {
-  attributeBonuses: isReforged
-    ? extractReforgedAttributeBonuses()
-    : undefined,
+  attributeBonuses: isReforged ? extractReforgedAttributeBonuses() : undefined,
   calcCorrectGraphs: calcCorrectGraphsJson,
   attackElementCorrects: attackElementCorrectsJson,
   reinforceTypes: reinforceTypesJson,
@@ -1208,7 +1201,12 @@ const legacyJson = JSON.stringify(regulationDataJson);
 const packedJson = JSON.stringify(packRegulationData(regulationDataJson));
 // Validate the serialized form, including optional fields and explicit nulls.
 deepStrictEqual(parseRegulationData(packedJson), JSON.parse(legacyJson));
-const usePacked = Buffer.byteLength(packedJson) < Buffer.byteLength(legacyJson) &&
+const usePacked =
+  Buffer.byteLength(packedJson) < Buffer.byteLength(legacyJson) &&
   gzipSync(packedJson).length < gzipSync(legacyJson).length;
 writeFileSync(outputFile, usePacked ? packedJson : legacyJson);
-console.log(`Regulation encoding: ${usePacked ? "shape-rows-v1" : "legacy"} (${Buffer.byteLength(usePacked ? packedJson : legacyJson)} bytes)`);
+console.log(
+  `Regulation encoding: ${usePacked ? "shape-rows-v1" : "legacy"} (${Buffer.byteLength(
+    usePacked ? packedJson : legacyJson,
+  )} bytes)`,
+);

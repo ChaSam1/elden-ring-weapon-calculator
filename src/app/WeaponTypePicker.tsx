@@ -68,7 +68,9 @@ function WeaponTypePicker({ includeDLCWeaponTypes, weaponTypes, onWeaponTypesCha
     return (
       <FormControlLabel
         key={weaponType}
-        title={help(`Include ${label} in the weapon type filter. If no types are checked, all types are eligible.`)}
+        title={help(
+          `Include ${label} in the weapon type filter. If no types are checked, all types are eligible.`,
+        )}
         label={label}
         sx={{ display: "block", mr: 0, my: "-4px" }}
         control={
@@ -91,7 +93,14 @@ function WeaponTypePicker({ includeDLCWeaponTypes, weaponTypes, onWeaponTypesCha
 
   return (
     <Box>
-      <Typography component="h2" variant="h6" sx={{ mb: 1 }} title={help("Filter by weapon category. Catalysts also include hybrid weapons that can cast spells. Explicit weapon selections override this filter.")}>
+      <Typography
+        component="h2"
+        variant="h6"
+        sx={{ mb: 1 }}
+        title={help(
+          "Filter by weapon category. Catalysts also include hybrid weapons that can cast spells. Explicit weapon selections override this filter.",
+        )}
+      >
         Weapon Type
       </Typography>
 

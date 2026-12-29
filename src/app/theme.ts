@@ -54,6 +54,41 @@ export default createTheme({
   },
   typography,
   components: {
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          borderRadius: 3,
+          lineHeight: 1.4,
+          "&.Mui-focusVisible": {
+            outline: "2px solid #f1d29d",
+            outlineOffset: 2,
+          },
+        },
+        sizeSmall: { minHeight: 30, padding: "4px 9px" },
+        sizeMedium: { minHeight: 34, padding: "6px 12px" },
+        containedPrimary: {
+          backgroundColor: "#ffb452",
+          color: "#251b11",
+          "&:hover": { backgroundColor: "#e3a04a" },
+        },
+        outlinedPrimary: {
+          borderColor: alpha("#ffb452", 0.5),
+          color: "#ffb452",
+          "&:hover": {
+            borderColor: "#ffb452",
+            backgroundColor: alpha("#ffb452", 0.08),
+          },
+          "&.Mui-disabled": { borderColor: alpha("#ffb452", 0.2), color: alpha("#ffb452", 0.4) },
+        },
+        textPrimary: {
+          color: "#ffb452",
+          "&:hover": { backgroundColor: alpha("#ffb452", 0.08) },
+          "&.Mui-disabled": { color: alpha("#ffb452", 0.4) },
+        },
+      },
+    },
     MuiPaper: {
       styleOverrides: {
         root: {

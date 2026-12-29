@@ -9,15 +9,27 @@ function Footer() {
       </h1>
       <br />
       Original calculator by{" "}
-      <Link href="https://github.com/ThomasJClark/elden-ring-weapon-calculator" target="_blank" rel="noopener noreferrer">
+      <Link
+        href="https://github.com/ThomasJClark/elden-ring-weapon-calculator"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         Tom Clark
       </Link>
       {" · Upstream fork by "}
-      <Link href="https://github.com/ManDude/elden-ring-weapon-calculator" target="_blank" rel="noopener noreferrer">
+      <Link
+        href="https://github.com/ManDude/elden-ring-weapon-calculator"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         ManDude
       </Link>
       {" · Current fork maintained by "}
-      <Link href="https://github.com/ChaSam1/elden-ring-weapon-calculator" target="_blank" rel="noopener noreferrer">
+      <Link
+        href="https://github.com/ChaSam1/elden-ring-weapon-calculator"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         ChaSam1
       </Link>
       <br />
