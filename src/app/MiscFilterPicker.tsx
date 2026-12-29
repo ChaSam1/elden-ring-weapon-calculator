@@ -6,6 +6,8 @@ interface Props {
   showIncludeDLC: boolean;
   effectiveOnly: boolean;
   includeDLC: boolean;
+  includeTarnished: boolean;
+  onIncludeTarnishedChanged(includeTarnished: boolean): void;
   onEffectiveOnlyChanged(effectiveOnly: boolean): void;
   onIncludeDLCChanged(includeDLC: boolean): void;
 }
@@ -17,6 +19,8 @@ function MiscFilterPicker({
   showIncludeDLC,
   effectiveOnly,
   includeDLC,
+  includeTarnished,
+  onIncludeTarnishedChanged,
   onEffectiveOnlyChanged,
   onIncludeDLCChanged,
 }: Props) {
@@ -38,6 +42,18 @@ function MiscFilterPicker({
           }
         />
       )}
+      <FormControlLabel
+        label="Include Tarnished weapons"
+        title={help(controlDescriptions["Include Tarnished Packed Edition weapons"])}
+        sx={{ display: "block", mr: 0, my: "-4px" }}
+        control={
+          <Checkbox
+            size="small"
+            checked={includeTarnished}
+            onChange={(evt) => onIncludeTarnishedChanged(evt.currentTarget.checked)}
+          />
+        }
+      />
       <FormControlLabel
         label="Effective only"
         title={help(controlDescriptions["Effective only"])}

@@ -45,7 +45,7 @@ export const simpleSteps: readonly TutorialSection[] = [
         text: "Show only weapons whose attribute requirements you meet. Red requirement values indicate that a weapon needs more of an attribute.",
       },
       {
-        label: "Include DLC weapons",
+        label: "Include DLC weapons / Include Tarnished Packed Edition weapons",
         text: "Include DLC equipment when appropriate. Click a weapon name to visit its linked wiki article.",
       },
     ],
@@ -197,8 +197,8 @@ export const advancedTopics: readonly TutorialSection[] = [
         text: "Narrow results to weapon families, individual affinities and categories. Affinities may change damage types, scaling coefficients, status buildup and other statistics. Select the exact affinity before optimizing.",
       },
       {
-        label: "Include DLC weapons",
-        text: "Controls whether DLC weapons are included. Other active filters still apply.",
+        label: "Include DLC weapons / Include Tarnished Packed Edition weapons",
+        text: "Controls DLC and Tarnished Edition weapon families independently. Other active filters still apply.",
       },
       {
         label: "Effective only and red requirements",

@@ -1,3 +1,4 @@
+import { isTarnishedWeapon } from "../tarnishedWeapons.ts";
 import type { OptimizerContext } from "../calculator/attributeOptimizer.ts";
 import { maxSpecialUpgradeLevel, toSpecialUpgradeLevel } from "./uiUtils.ts";
 import { objectiveAvailability } from "../calculator/jointInvestment.ts";
@@ -127,6 +128,7 @@ export default function App() {
     attributes,
     attributeInvestment,
     includeDLC,
+    includeTarnished,
     includeArcaneBonus,
     effectiveOnly,
     splitDamage,
@@ -148,6 +150,7 @@ export default function App() {
     setAttributeInvestment,
     resetOffensiveAttributes,
     setIncludeDLC,
+    setIncludeTarnished,
     setEffectiveOnly,
     setSplitDamage,
     setShowBaseDamage,
@@ -261,6 +264,7 @@ export default function App() {
     attributes,
     attributeInvestment,
     includeDLC,
+    includeTarnished,
     includeArcaneBonus,
     effectiveOnly,
     twoHanding,
@@ -396,7 +400,7 @@ export default function App() {
   }
 
   const showIncludeDLC = true;
-  const includeDLCWeaponTypes = includeDLC;
+  const includeDLCWeaponTypes = includeDLC || includeTarnished;
 
   const weaponPickerOptions = useMemo(() => {
     const dedupedWeaponsByWeaponName = [
@@ -405,16 +409,18 @@ export default function App() {
           return acc.set(weapon.weaponName, weapon);
         }, new Map<string, Weapon>())
         .values(),
-    ].filter((weapon) => (includeDLC ? true : !weapon.dlc));
+    ].filter((weapon) => (isTarnishedWeapon(weapon) ? includeTarnished : includeDLC || !weapon.dlc));
 
     return makeWeaponOptionsFromWeapon(dedupedWeaponsByWeaponName);
-  }, [weapons, includeDLC]);
+  }, [weapons, includeDLC, includeTarnished]);
 
   const drawerContent = (
     <>
       <MiscFilterPicker
         showIncludeDLC={showIncludeDLC}
         includeDLC={includeDLC}
+        includeTarnished={includeTarnished}
+        onIncludeTarnishedChanged={setIncludeTarnished}
         effectiveOnly={effectiveOnly}
         onIncludeDLCChanged={setIncludeDLC}
         onEffectiveOnlyChanged={setEffectiveOnly}

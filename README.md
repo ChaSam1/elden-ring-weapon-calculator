@@ -187,3 +187,5 @@ The calculator code retains the original MIT license. See [COPYING](COPYING)
 for the existing copyright notice and full license text. ELDEN RING is a
 trademark of FromSoftware. This calculator is a community project, not an
 official game or mod-team product.
+
+The main table includes independent DLC and Tarnished Packed Edition filters (both enabled by default). Weapon Tools optimizers retain the full catalogue.

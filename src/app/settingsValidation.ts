@@ -161,6 +161,7 @@ export function normalizeAppPatch(
   for (const key of [
     "twoHanding",
     "includeDLC",
+    "includeTarnished",
     "includeArcaneBonus",
     "effectiveOnly",
     "splitDamage",

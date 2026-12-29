@@ -3558,3 +3558,26 @@ console.log(
   }
   console.log("PASS: conditional shared bounds versus exhaustive oracle.");
 }
+
+// Independent edition filters, including explicitly selected families.
+{
+  const { tarnishedWeaponNames } = load("src/tarnishedWeapons.ts");
+  const filter = load("src/search/filterWeapons.ts").default;
+  const base = { weaponName: "Base", affinityId: 0, dlc: false };
+  const dlc = { weaponName: "DLC", affinityId: 0, dlc: true };
+  const tarnished = tarnishedWeaponNames.flatMap((weaponName) =>
+    [0, 1].map((affinityId) => ({ weaponName, affinityId, dlc: affinityId === 1 })),
+  );
+  const all = [base, dlc, ...tarnished];
+  for (const includeDLC of [false, true]) {
+    for (const includeTarnished of [false, true]) {
+      for (const selectedWeapons of [new Set(), new Set(all.map(w => w.weaponName))]) {
+        assert.deepEqual(filter(all, { weaponTypes: new Set(), affinityIds: new Set(),
+          selectedWeapons, includeDLC, includeTarnished }),
+          [base, ...(includeDLC ? [dlc] : []), ...(includeTarnished ? tarnished : [])]);
+      }
+    }
+  }
+  assert.equal(settings.normalizeAppPatch({ includeTarnished: false }, ["reforged"], new Set([0])).includeTarnished, false);
+  console.log("PASS: independent DLC and Tarnished family filters and saved preference.");
+}

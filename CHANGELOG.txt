@@ -918,3 +918,5 @@ Status investment efficiency correction
 - Status priority maximizes buildup without a minimum gain per level.
 - AR and casting keep a one-unit cost. AR + status counts 0.1 buildup as one
   return unit and combines it with AR against one level cost.
+
+- Added independent Tarnished Packed Edition weapon filtering, including affinity variants and saved preferences.

@@ -30,6 +30,7 @@ export interface AppState {
   readonly weaponTypes: readonly WeaponType[];
   readonly affinityIds: readonly number[];
   readonly includeDLC: boolean;
+  readonly includeTarnished: boolean;
   readonly includeArcaneBonus: boolean;
   readonly effectiveOnly: boolean;
   readonly splitDamage: boolean;
@@ -54,6 +55,7 @@ interface UpdateAppState extends AppState {
   setWeaponTypes(weaponTypes: readonly WeaponType[]): void;
   setAffinityIds(affinityIds: readonly number[]): void;
   setIncludeDLC(includeDLC: boolean): void;
+  setIncludeTarnished(includeTarnished: boolean): void;
   setIncludeArcaneBonus(includeArcaneBonus: boolean): void;
   setEffectiveOnly(effectiveOnly: boolean): void;
   setSplitDamage(splitDamage: boolean): void;
@@ -81,6 +83,7 @@ const defaultAppState: AppState = {
   weaponTypes: [WeaponType.AXE],
   affinityIds: [0, -1], // Standard and Special
   includeDLC: true,
+  includeTarnished: true,
   includeArcaneBonus: true,
   effectiveOnly: false,
   splitDamage: true,
@@ -219,12 +222,15 @@ export default function useAppState() {
       setAffinityIds(affinityIds) {
         setAppState((prevAppState) => ({ ...prevAppState, affinityIds }));
       },
+      setIncludeTarnished(includeTarnished) {
+        setAppState((prevAppState) => ({ ...prevAppState, includeTarnished }));
+      },
       setIncludeDLC(includeDLC) {
         setAppState((prevAppState) => ({
           ...prevAppState,
           includeDLC,
           weaponTypes: prevAppState.weaponTypes.filter(
-            (weaponType) => !dlcWeaponTypes.includes(weaponType),
+            (weaponType) => includeDLC || prevAppState.includeTarnished || !dlcWeaponTypes.includes(weaponType),
           ),
         }));
       },

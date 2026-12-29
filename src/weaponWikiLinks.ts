@@ -1,3 +1,4 @@
+import { tarnishedWeaponNames } from "./tarnishedWeapons.ts";
 // Reforged wiki destinations are based on the uninfused weapon name, not on
 // regulation IDs, so all affinities share the correct weapon article.
 // Source: https://err.fandom.com/wiki/Weapons and linked/indexed articles.
@@ -114,16 +115,7 @@ const reviewedVanillaAliases = new Map(
 // Official Tarnished Edition armaments have vanilla wiki articles despite
 // being absent from the older v1.16.1 comparison database.
 const tarnishedTitles = new Map(
-  [
-    "Golden Order Flail",
-    "Hefty Scimitar",
-    "Idus Sword",
-    "Leontiel's Greatsword",
-    "Reed Great Katana",
-    "Reverse-Bladed Sword",
-    "Ritual Thrusting Shield",
-    "Silver Grooved Shield",
-  ].map((name) => [normalize(name), page(vanillaWiki, name)]),
+  tarnishedWeaponNames.map((name) => [normalize(name), page(vanillaWiki, name)]),
 );
 
 export function resolveWeaponWikiUrl(weapon: {

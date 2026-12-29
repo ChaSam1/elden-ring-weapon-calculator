@@ -46,6 +46,7 @@ interface WeaponTableRowsOptions {
   attributes: Attributes;
   attributeInvestment: AttributeInvestment;
   includeDLC: boolean;
+  includeTarnished: boolean;
   includeArcaneBonus: boolean;
   effectiveOnly: boolean;
   twoHanding: boolean;
@@ -109,6 +110,7 @@ const useWeaponTableRows = ({
   const affinityIds = useDeferredValue(options.affinityIds);
   const effectiveOnly = useDeferredValue(options.effectiveOnly);
   const includeDLC = useDeferredValue(options.includeDLC);
+  const includeTarnished = useDeferredValue(options.includeTarnished);
   const deferredIncludeArcaneBonus = useDeferredValue(options.includeArcaneBonus);
   const includeArcaneBonus = backgroundCalculations
     ? options.includeArcaneBonus
@@ -174,6 +176,7 @@ const useWeaponTableRows = ({
         ),
         effectiveWithAttributes: effectiveAttributes,
         includeDLC,
+        includeTarnished,
         twoHanding: effectiveTwoHanding,
         uninfusableWeaponTypes,
         selectedWeapons: selectedWeapons.reduce(
@@ -190,6 +193,7 @@ const useWeaponTableRows = ({
     regulationVersion,
     effectiveAttributes,
     includeDLC,
+    includeTarnished,
     effectiveTwoHanding,
     uninfusableWeaponTypes,
     selectedWeapons,

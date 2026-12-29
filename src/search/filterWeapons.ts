@@ -6,6 +6,8 @@ import {
   type Weapon,
 } from "../calculator/calculator.ts";
 
+import { isTarnishedWeapon } from "../tarnishedWeapons.ts";
+
 export interface FilterWeaponsOptions {
   /**
    * Only include these types of weapons
@@ -26,6 +28,7 @@ export interface FilterWeaponsOptions {
    * Include weapons from the Shadow of the Erdtree expansion if true
    */
   includeDLC?: boolean;
+  includeTarnished?: boolean;
 
   twoHanding?: boolean;
 
@@ -51,11 +54,15 @@ export default function filterWeapons(
     affinityIds,
     effectiveWithAttributes,
     includeDLC,
+    includeTarnished = true,
     twoHanding,
     uninfusableWeaponTypes,
     selectedWeapons,
   }: FilterWeaponsOptions,
 ): readonly Weapon[] {
+  const includedEdition = (weapon: Weapon) =>
+    isTarnishedWeapon(weapon) ? includeTarnished : includeDLC || !weapon.dlc;
+
   // True if any affinities other than Unique are selected
   const anyNonUniqueAffinity = [...affinityIds].some((affinityId) => affinityId !== -1);
 
@@ -66,7 +73,7 @@ export default function filterWeapons(
       return false;
     }
 
-    if (!includeDLC && weapon.dlc) {
+    if (!includedEdition(weapon)) {
       return false;
     }
 
@@ -95,7 +102,7 @@ export default function filterWeapons(
       }
     }
 
-    if (!includeDLC && weapon.dlc) {
+    if (!includedEdition(weapon)) {
       return false;
     }
 
