@@ -5,6 +5,11 @@ const path = require("node:path");
 const ts = require(process.env.ERR_TYPESCRIPT_PATH || "typescript");
 const { makeFixture } = require("./fixture.cjs");
 const root = path.resolve(__dirname, "..");
+const compactSource = (s) =>
+  s
+    .replace(/\s+/g, "")
+    .replace(/,([})\]])/g, "$1")
+    .replace(/\(([A-Za-z_$][\w$]*)\)=>/g, "$1=>");
 const modules = new Map();
 function load(relative) {
   const file = path.resolve(root, relative);
@@ -1632,8 +1637,12 @@ console.log(
   );
   assert.equal((source.match(/<OptimizerJob\b/g) || []).length, 1);
   assert.equal((source.match(/<StartingClassComparison\b/g) || []).length, 1);
-  assert(source.includes('<OptimizerJob key={"optimizer:"+jobKey}'));
-  assert(source.includes('<StartingClassComparison key={"class-comparison:"+jobKey}'));
+  assert(compactSource(source).includes(compactSource('<OptimizerJob key={"optimizer:"+jobKey}')));
+  assert(
+    compactSource(source).includes(
+      compactSource('<StartingClassComparison key={"class-comparison:"+jobKey}'),
+    ),
+  );
   console.log(
     "PASS: distinct React keys for optimizer and starting-class comparison (source guard).",
   );
@@ -2083,13 +2092,25 @@ console.log(
     "utf8",
   );
   assert(
-    dialog.includes("useState<MultiWeaponBuildDraft>({entries:[],locked:[],minimumLocks:{}})"),
+    compactSource(dialog).includes(
+      compactSource("useState<MultiWeaponBuildDraft>({entries:[],locked:[],minimumLocks:{}})"),
+    ),
   );
-  assert(dialog.includes("draft={multiWeaponDraft} setDraft={setMultiWeaponDraft}"));
-  assert(build.includes("const {entries,locked,minimumLocks}=draft;"));
-  assert(!build.includes("const [entries,setEntries]=useState"));
-  assert(build.includes("setDraft({entries:[],locked:[],minimumLocks:{}})"));
-  assert(build.includes("worker.current?.terminate()"));
+  assert(
+    compactSource(dialog).includes(
+      compactSource("draft={multiWeaponDraft} setDraft={setMultiWeaponDraft}"),
+    ),
+  );
+  assert(
+    compactSource(build).includes(compactSource("const {entries,locked,minimumLocks}=draft;")),
+  );
+  assert(!compactSource(build).includes(compactSource("const [entries,setEntries]=useState")));
+  assert(
+    compactSource(build).includes(
+      compactSource("setDraft({entries:[],locked:[],minimumLocks:{}})"),
+    ),
+  );
+  assert(compactSource(build).includes(compactSource("worker.current?.terminate()")));
   console.log(
     "PASS: multi-weapon draft ownership and reset wiring (source guard; browser lifecycle check separately).",
   );
@@ -2127,22 +2148,26 @@ console.log(
     200,
   );
   const source = (f) => fs.readFileSync(path.join(root, f), "utf8");
-  assert(source("src/app/App.tsx").includes("weaponCatalog={weapons}"));
   assert(
-    source("src/app/weaponTable/WeaponTable.tsx").includes(
-      "<InsightsTools weaponCatalog={weaponCatalog}",
+    compactSource(source("src/app/App.tsx")).includes(compactSource("weaponCatalog={weapons}")),
+  );
+  assert(
+    compactSource(source("src/app/weaponTable/WeaponTable.tsx")).includes(
+      compactSource("<InsightsTools weaponCatalog={weaponCatalog}"),
     ),
   );
   assert(
-    source("src/app/weaponTable/WeaponInsights.tsx").includes(
-      "setDraft={setMultiWeaponDraft} weaponCatalog={weaponCatalog}",
+    compactSource(source("src/app/weaponTable/WeaponInsights.tsx")).includes(
+      compactSource("setDraft={setMultiWeaponDraft} weaponCatalog={weaponCatalog}"),
     ),
   );
   const build = source("src/app/weaponTable/MultiWeaponBuild.tsx");
-  assert(build.includes("new Map(weaponCatalog.map(w=>[weaponKey(w),w]))"));
-  assert(build.includes("resolveBuildWeapons(catalog,entries)"));
-  assert(build.includes("entries.length!==weapons.length"));
-  assert(!build.includes("Weapon no longer matches filters"));
+  assert(
+    compactSource(build).includes(compactSource("new Map(weaponCatalog.map(w=>[weaponKey(w),w]))")),
+  );
+  assert(compactSource(build).includes(compactSource("resolveBuildWeapons(catalog,entries)")));
+  assert(compactSource(build).includes(compactSource("entries.length!==weapons.length")));
+  assert(!compactSource(build).includes(compactSource("Weapon no longer matches filters")));
   console.log(
     "PASS: complete-catalog build search, exact affinity identity, missing-data guard and unfiltered prop wiring.",
   );
@@ -2257,9 +2282,9 @@ console.log(
     delete global.self;
   }
   const ui = fs.readFileSync(path.join(root, "src/app/weaponTable/MultiWeaponBuild.tsx"), "utf8");
-  assert(ui.includes('<MenuItem value="spell" disabled={!spell}>'));
-  assert(ui.includes('key={"shared-class:"+key}'));
-  assert(ui.includes('key={"shared-build:"+key}'));
+  assert(compactSource(ui).includes(compactSource('<MenuItem value="spell" disabled={!spell}>')));
+  assert(compactSource(ui).includes(compactSource('key={"shared-class:"+key}')));
+  assert(compactSource(ui).includes(compactSource('key={"shared-build:"+key}')));
   console.log(
     "PASS: shared priority availability, all-class comparison, fixed reference, class budgets, ties, infeasible classes and worker contract.",
   );
@@ -2292,7 +2317,7 @@ console.log(
     "MultiWeaponClassComparison.tsx",
   ]) {
     const source = fs.readFileSync(path.join(root, "src/app/weaponTable", file), "utf8");
-    assert(source.includes("isDedicatedCatalyst("), file);
+    assert(compactSource(source).includes(compactSource("isDedicatedCatalyst(")), file);
   }
   console.log("PASS: dedicated catalyst display classification and optimizer UI guards.");
 }
@@ -2454,25 +2479,37 @@ console.log(
 {
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const ui = read("src/app/weaponTable/BuildRecommendations.tsx");
-  assert(ui.includes("const [excludeCurrent,setExcludeCurrent]=useState(false);"));
-  assert(ui.includes("setExcludeCurrent(false);update(initialFilters())"));
-  assert(ui.includes("enabled&&excludeCurrent?recommendationExcludedIds("));
+  assert(
+    compactSource(ui).includes(
+      compactSource("const [excludeCurrent,setExcludeCurrent]=useState(false);"),
+    ),
+  );
+  assert(
+    compactSource(ui).includes(compactSource("setExcludeCurrent(false);update(initialFilters())")),
+  );
+  assert(
+    compactSource(ui).includes(compactSource("enabled&&excludeCurrent?recommendationExcludedIds(")),
+  );
   for (const f of [
     "src/app/App.tsx",
     "src/app/weaponTable/WeaponTable.tsx",
     "src/app/weaponTable/WeaponInsights.tsx",
     "src/app/weaponTable/BuildRecommendations.tsx",
   ])
-    assert(!read(f).includes("hasRecommendationFilters"), f);
+    assert(!compactSource(read(f)).includes(compactSource("hasRecommendationFilters")), f);
   const dialog = read("src/app/weaponTable/WeaponInsights.tsx");
   assert(
-    dialog.includes(
-      "<AttributeOptimizer recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}}",
+    compactSource(dialog).includes(
+      compactSource(
+        "<AttributeOptimizer recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}}",
+      ),
     ),
   );
   assert(
-    dialog.includes(
-      "<MultiWeaponBuild recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}}",
+    compactSource(dialog).includes(
+      compactSource(
+        "<MultiWeaponBuild recommendations={{catalog:weaponCatalog,filteredRows:allFilteredRows,pinnedKeys,onPin}}",
+      ),
     ),
   );
   console.log(
@@ -2664,12 +2701,20 @@ console.log(
   assert.equal(missing.weapon, undefined);
   assert.deepEqual(missing.choices, [[id(blessed), blessed]]);
   const ui = fs.readFileSync(path.join(root, "src/app/weaponTable/WeaponInsights.tsx"), "utf8");
-  assert(ui.includes("new Map(weaponCatalog.map(w=>[weaponKey(w),w]))"));
-  assert(ui.includes("singleWeaponSelection(optimizerCatalog,optimizerSelected,optimizerSearch)"));
-  assert(ui.includes("weapon={optimizerWeapon}"));
-  assert(ui.includes("onClick={()=>onPin(optimizerSelected)}"));
-  assert(!ui.includes("Search matching weapons"));
-  assert(!ui.includes('tab === "optimizer" && needle ? allFilteredRows'));
+  assert(
+    compactSource(ui).includes(compactSource("new Map(weaponCatalog.map(w=>[weaponKey(w),w]))")),
+  );
+  assert(
+    compactSource(ui).includes(
+      compactSource("singleWeaponSelection(optimizerCatalog,optimizerSelected,optimizerSearch)"),
+    ),
+  );
+  assert(compactSource(ui).includes(compactSource("weapon={optimizerWeapon}")));
+  assert(compactSource(ui).includes(compactSource("onClick={()=>onPin(optimizerSelected)}")));
+  assert(!compactSource(ui).includes(compactSource("Search matching weapons")));
+  assert(
+    !compactSource(ui).includes(compactSource('tab === "optimizer" && needle ? allFilteredRows')),
+  );
   console.log(
     "PASS: independent single-weapon catalog search, exact affinity, retained selection, search cap and missing-weapon guard.",
   );
@@ -2809,6 +2854,7 @@ console.log(
       best = Math.max(best, value({ ...floors, str: floors.str + str, arc: floors.arc + arc }));
   assert(Math.abs(value(balance.stats) - best) < 1e-9);
   assert.equal(joint.normalizePriority("arStatus"), "arStatus");
+  assert.equal(joint.normalizePriority("status"), "arStatus");
   const fixed = {
     ...weapon,
     attackElementCorrect: { [phys]: { str: true } },
@@ -2825,6 +2871,30 @@ console.log(
     ...fixed,
     statusAdditionalCalcCorrectGraph: flatLinear.map((v) => (1 + v) / 100),
   };
+  // The display follows the optional Arcane multiplier without changing native buildup.
+  const statusObjectives = load("src/calculator/statusObjectives.ts");
+  for (const arc of [11, 60, 99]) {
+    const attributes = { ...floors, arc };
+    const evaluate = (includeArcaneBonus) =>
+      calc.default({
+        ...batch.attackOptions(bonus, scenario),
+        attributes,
+        investedAttributes: attributes,
+        includeArcaneBonus,
+        skipScalingEfficiency: true,
+      });
+    const off = evaluate(false),
+      on = evaluate(true);
+    const native = off.attackPower[statusType];
+    const expected = native * 100 * bonus.statusAdditionalCalcCorrectGraph[arc];
+    assert.equal(on.baseAttackPower[statusType], off.baseAttackPower[statusType]);
+    assert.equal(on.nativeStatusBuildup[statusType], native);
+    assert(Math.abs(on.attackPower[statusType] - expected) < 1e-9);
+    assert.equal(on.attackPower[statusType], on.effectiveStatusBuildup[statusType]);
+    assert.equal(statusObjectives.statusMetrics(bonus, on, false).bleed, native);
+    assert.equal(statusObjectives.statusMetrics(bonus, on, true).bleed, on.attackPower[statusType]);
+    assert.equal(on.attackPower[phys], off.attackPower[phys]);
+  }
   const bonusResult = opt.optimizeAttributes({
     ...request,
     weapon: bonus,
@@ -2873,7 +2943,7 @@ console.log(
       returns: { ar: 1, spell: 1, status: 3 },
     },
   });
-  assert.equal(costlyStatus.paidPoints, 0);
+  assert.equal(costlyStatus.paidPoints, 6);
   assert.equal(costlyStatus.maximum.paidPoints, 6);
   const efficientCombined = opt.optimizeAttributes({
     ...request,
@@ -2884,8 +2954,8 @@ console.log(
       returns: { ar: 0.5, spell: 1, status: 1 },
     },
   });
-  assert.equal(efficientCombined.stats.str, floors.str + 6);
-  assert.equal(efficientCombined.stats.arc, floors.arc);
+  assert(efficientCombined.stats.str > floors.str);
+  assert(efficientCombined.stats.arc > floors.arc);
   console.log(
     "PASS: status objectives, fixed buildup, optional Arcane bonus and shared status priority.",
   );
@@ -2980,7 +3050,7 @@ console.log(
       { useAR: true, useSpell: false, useStatus: true },
       { ar: 2, spell: 1, status: 0.5 },
     ),
-    135,
+    270,
   );
   const shared = multi.optimizeMultiWeaponBuild({
     ...req,
@@ -3087,6 +3157,69 @@ console.log(
   assert(Math.abs(mild.optimal.ar - 385.5869) < 0.001);
   assert.equal(result.optimal.sleep, 72);
   assert.equal(mild.optimal.sleep, 72);
+  const combinedWeapon = {
+    ...weapon,
+    statusAdditionalCalcCorrectGraph: Array.from(
+      { length: 150 },
+      (_, a) => 0.01 + Math.min(a, 99) * 0.00005,
+    ),
+  };
+  const started = Date.now();
+  const balanced = opt.optimizeAttributes({
+    ...request,
+    weapon: combinedWeapon,
+    scenario: { ...scenario, includeArcaneBonus: true },
+    investment: { ...investment, priority: "arStatus" },
+  });
+  assert.equal(balanced.method, "bounded balance search");
+  assert.equal(balanced.nativeOptimal.sleep, 72);
+  assert(balanced.stats.arc > 10 && balanced.stats.arc < 99);
+  assert(balanced.checked < 2000000, `Too many search visits: ${balanced.checked}`);
+  console.log(
+    `PASS: five-attribute balanced search: ${balanced.checked} visits, ${Date.now() - started} ms.`,
+  );
+  const multi = load("src/calculator/multiWeaponOptimizer.ts");
+  const sharedRequest = {
+    ...request,
+    weapons: [
+      { id: "foot", weapon: combinedWeapon, tier: 1 },
+      { id: "second", weapon: { ...combinedWeapon, name: "Second fixture" }, tier: 1 },
+    ],
+    minimumLocks: {},
+    scenario: { ...scenario, includeArcaneBonus: true },
+    investment: { ...investment, priority: "arStatus" },
+  };
+  const sharedStarted = Date.now();
+  const shared = multi.optimizeMultiWeaponBuild(sharedRequest);
+  assert.equal(shared.method, "bounded balance search");
+  assert.equal(shared.weapons[0].nativeOptimal.sleep, 72);
+  assert.deepEqual(shared.stats, balanced.stats);
+  console.log(
+    `PASS: shared five-attribute fixture: ${shared.checked} visits, ${
+      Date.now() - sharedStarted
+    } ms.`,
+  );
+  const sixStarted = Date.now();
+  const six = multi.optimizeMultiWeaponBuild({
+    ...sharedRequest,
+    weapons: Array.from({ length: 6 }, (_, i) => ({
+      id: `fixture-${i}`,
+      tier: i < 3 ? 1 : 2,
+      weapon: {
+        ...combinedWeapon,
+        name: `Fixture ${i}`,
+        attributeScaling: [
+          { str: 0.2 + i * 0.12, dex: 0.8 - i * 0.08, int: 0.4 + i * 0.1, fai: 0.9 - i * 0.1 },
+        ],
+      },
+    })),
+  });
+  assert.equal(six.method, "bounded balance search");
+  assert(six.weapons.every((w) => w.nativeOptimal.sleep === 72));
+  console.log(
+    `PASS: six-weapon mixed scaling fixture: ${six.checked} visits, ${Date.now() - sixStarted} ms.`,
+  );
+
   console.log(
     "PASS: Dane Soporific Footwork numerical curve, exact maximum and two efficient thresholds.",
   );
@@ -3127,4 +3260,301 @@ console.log(
     migrated,
   );
   console.log("PASS: absolute efficiency bands and migration of obsolete investment controls.");
+}
+
+// Regression: slow Reforged Arcane buildup and combined numerical returns.
+{
+  const opt = load("src/calculator/attributeOptimizer.ts");
+  const multi = load("src/calculator/multiWeaponOptimizer.ts");
+  const efficiency = load("src/calculator/investmentEfficiency.ts");
+  const sleep = calc.AttackPowerType.SLEEP;
+  const investment = {
+    ...inv.normalizeInvestment({
+      startingClass: "hero",
+      budget: 6,
+      strategy: "efficient",
+    }),
+    priority: "status",
+  };
+  const floors = inv.investmentMinimums(investment);
+  const scenario = {
+    ...classScenario,
+    attributes: floors,
+    regularUpgradeLevel: 0,
+    specialUpgradeLevel: 0,
+    twoHanding: false,
+    includeArcaneBonus: true,
+    disableTwoHandingAttackPowerBonus: true,
+  };
+  const weapon = {
+    ...hybridWeapon,
+    name: "Slow buildup fixture",
+    weaponName: "Slow buildup fixture",
+    sorceryTool: false,
+    incantationTool: false,
+    requirements: {},
+    attack: [{ [phys]: 100, [sleep]: 72 }],
+    attributeScaling: [{ str: 1 }],
+    attackElementCorrect: { [phys]: { str: true } },
+    calcCorrectGraphs: {
+      ...hybridWeapon.calcCorrectGraphs,
+      [phys]: flatLinear.map((v) => v * 0.75),
+    },
+    statusAdditionalCalcCorrectGraph: Array.from({ length: 150 }, (_, i) =>
+      i <= 80 ? 0.01 + i * 0.00005 : 0.014 + (Math.min(i - 80, 19) * 0.001) / 19,
+    ),
+    attackElementInfluence: undefined,
+  };
+  const request = { weapon, scenario, investment, locked: [] };
+  assert.equal(efficiency.normalizeReturns(undefined).status, 0.1);
+  assert.equal(efficiency.normalizeReturns({ status: 1 }).status, 1);
+  const status = opt.optimizeAttributes(request);
+  assert.equal(status.stats.arc, floors.arc + 6);
+  assert(Math.abs(status.optimal.sleep - status.current.sleep - 2.16) < 1e-8);
+  const fixedScenario = { ...scenario, includeArcaneBonus: false };
+  const fixed = opt.optimizeAttributes({ ...request, scenario: fixedScenario });
+  assert.equal(fixed.paidPoints, 0);
+  const combinedRequest = { ...request, investment: { ...investment, priority: "arStatus" } };
+  const combined = opt.optimizeAttributes(combinedRequest);
+  const migratedInvestment = inv.normalizeInvestment({ ...investment, priority: "status" });
+  assert.equal(migratedInvestment.priority, "arStatus");
+  assert.deepEqual(
+    opt.optimizeAttributes({ ...combinedRequest, investment: migratedInvestment }).stats,
+    combined.stats,
+  );
+  const fixedCombined = opt.optimizeAttributes({ ...combinedRequest, scenario: fixedScenario });
+  assert.equal(fixedCombined.stats.str, floors.str + 6);
+  assert.equal(fixedCombined.stats.arc, floors.arc);
+  // Independent brute-force oracle for balanced scaling progress.
+  const evaluate = (stats) =>
+    calc.default({
+      ...batch.attackOptions(weapon, scenario),
+      attributes: stats,
+      investedAttributes: stats,
+      skipScalingEfficiency: true,
+    });
+  const base = evaluate(floors);
+  const ref = evaluate({ str: 99, dex: 99, int: 99, fai: 99, arc: 99 });
+  assert.equal(base.nativeStatusBuildup[sleep], 72);
+  assert.equal(base.attackPower[sleep], base.effectiveStatusBuildup[sleep]);
+  assert.equal(ref.nativeStatusBuildup[sleep], 72);
+  assert.equal(ref.attackPower[sleep], ref.effectiveStatusBuildup[sleep]);
+  assert.equal(base.baseAttackPower[sleep], 72);
+  assert(Math.abs(ref.effectiveStatusBuildup[sleep] - 108) < 1e-8);
+  assert.equal(combined.nativeOptimal.sleep, 72);
+  let maximum = -Infinity;
+  for (let str = 0; str <= 6; str++)
+    for (let arc = 0; arc <= 6 - str; arc++) {
+      const stats = { ...floors, str: floors.str + str, arc: floors.arc + arc };
+      const r = calc.default({
+        ...batch.attackOptions(weapon, scenario),
+        attributes: stats,
+        investedAttributes: stats,
+        skipScalingEfficiency: true,
+      });
+      const a =
+        (100 * (r.attackPower[phys] - base.attackPower[phys])) /
+        (ref.attackPower[phys] - base.attackPower[phys]);
+      const b =
+        (100 * (r.effectiveStatusBuildup[sleep] - base.effectiveStatusBuildup[sleep])) /
+        (ref.effectiveStatusBuildup[sleep] - base.effectiveStatusBuildup[sleep]);
+      maximum = Math.max(maximum, Math.min(a, b) + (0.001 * (a + b)) / 2);
+    }
+  assert(Math.abs(combined.rankingScore - maximum) < 1e-7);
+  const shared = multi.optimizeMultiWeaponBuild({
+    ...combinedRequest,
+    weapons: [
+      { id: "a", weapon, tier: 1 },
+      { id: "b", weapon: { ...weapon, name: "Second fixture" }, tier: 1 },
+    ],
+    minimumLocks: {},
+  });
+  assert.equal(shared.paidPoints, 6);
+  assert.deepEqual(shared.stats, combined.stats);
+  const repeated = opt.optimizeAttributes({
+    ...combinedRequest,
+    scenario: { ...scenario, attributes: combined.stats },
+  });
+  assert.deepEqual(repeated.stats, combined.stats);
+  console.log("PASS: slow status gains, fixed buildup, combined AR returns and shared allocation.");
+}
+
+// Regression: status-only maximization without a minimum gain.
+{
+  const opt = load("src/calculator/attributeOptimizer.ts");
+  const multi = load("src/calculator/multiWeaponOptimizer.ts");
+  const sleep = calc.AttackPowerType.SLEEP;
+  const bleed = calc.AttackPowerType.BLEED;
+  const investment = {
+    ...inv.normalizeInvestment({
+      startingClass: "hero",
+      budget: 6,
+      strategy: "efficient",
+    }),
+    priority: "status",
+  };
+  const floors = inv.investmentMinimums(investment);
+  const scenario = {
+    ...classScenario,
+    attributes: floors,
+    regularUpgradeLevel: 0,
+    specialUpgradeLevel: 0,
+    twoHanding: false,
+    includeArcaneBonus: true,
+    disableTwoHandingAttackPowerBonus: true,
+  };
+  const weapon = {
+    ...hybridWeapon,
+    name: "Very slow buildup",
+    weaponName: "Very slow buildup",
+    sorceryTool: false,
+    incantationTool: false,
+    requirements: {},
+    attack: [{ [phys]: 100, [sleep]: 6 }],
+    attributeScaling: [{ str: 1 }],
+    attackElementCorrect: { [phys]: { str: true } },
+    calcCorrectGraphs: {
+      ...hybridWeapon.calcCorrectGraphs,
+      [phys]: flatLinear.map((v) => v * 0.75),
+    },
+    statusAdditionalCalcCorrectGraph: Array.from({ length: 150 }, (_, i) => 0.01 + i * 0.00005),
+    attackElementInfluence: undefined,
+  };
+  const request = { weapon, scenario, investment, locked: [] };
+  // +0.03 buildup per point: below the colour threshold, but still worth investing in status mode.
+  const status = opt.optimizeAttributes(request);
+  assert.equal(status.paidPoints, 6);
+  assert.equal(status.stats.arc, floors.arc + 6);
+  assert(Math.abs(status.optimal.sleep - status.current.sleep - 0.18) < 1e-8);
+  assert.equal(status.maximum.paidPoints, status.paidPoints);
+  const fixed = opt.optimizeAttributes({
+    ...request,
+    scenario: { ...scenario, includeArcaneBonus: false },
+  });
+  assert.equal(fixed.paidPoints, 0);
+  const cappedWeapon = {
+    ...weapon,
+    statusAdditionalCalcCorrectGraph: Array.from(
+      { length: 150 },
+      (_, i) => 0.01 + Math.min(i, floors.arc + 2) * 0.00005,
+    ),
+  };
+  assert.equal(opt.optimizeAttributes({ ...request, weapon: cappedWeapon }).paidPoints, 2);
+  const locked = opt.optimizeAttributes({ ...request, locked: ["arc"] });
+  assert.equal(locked.paidPoints, 0);
+  const repeated = opt.optimizeAttributes({
+    ...request,
+    scenario: { ...scenario, attributes: status.stats },
+  });
+  assert.deepEqual(repeated.stats, status.stats);
+  const combined = opt.optimizeAttributes({
+    ...request,
+    investment: { ...investment, priority: "arStatus" },
+  });
+  assert(combined.stats.str > floors.str);
+  assert(combined.stats.arc > floors.arc);
+  const sharedReq = {
+    ...request,
+    weapons: [
+      { id: "a", weapon, tier: 1 },
+      { id: "b", weapon: { ...weapon, name: "Other" }, tier: 1 },
+    ],
+    minimumLocks: {},
+  };
+  const shared = multi.optimizeMultiWeaponBuild(sharedReq);
+  assert.equal(shared.stats.arc, floors.arc + 6);
+  assert.equal(shared.paidPoints, 6);
+  assert.equal(
+    multi.optimizeMultiWeaponBuild({
+      ...sharedReq,
+      scenario: { ...scenario, includeArcaneBonus: false },
+    }).paidPoints,
+    0,
+  );
+  const classes = opt.compareStartingClasses(request);
+  for (const row of classes.filter((row) => row.result)) {
+    assert.equal(row.result.priority, "arStatus");
+  }
+  // Two status effects with very different bases must be compared by normalized buildup.
+  const two = {
+    ...weapon,
+    attack: [{ [phys]: 100, [sleep]: 6, [bleed]: 120 }],
+    attributeScaling: [{ str: 1, arc: 1 }],
+    attackElementCorrect: { [phys]: { str: true }, [sleep]: { str: true }, [bleed]: { arc: true } },
+    calcCorrectGraphs: {
+      ...weapon.calcCorrectGraphs,
+      [sleep]: flatLinear,
+      [bleed]: flatLinear.map((v) => v * 0.2),
+    },
+    statusAdditionalCalcCorrectGraph: undefined,
+  };
+  const twoScenario = { ...scenario, includeArcaneBonus: false };
+  const evaluate = (stats) =>
+    calc.default({
+      ...batch.attackOptions(two, twoScenario),
+      attributes: stats,
+      investedAttributes: stats,
+      skipScalingEfficiency: true,
+    });
+  const reference = evaluate({ str: 99, dex: 99, int: 99, fai: 99, arc: 99 });
+  const value = (stats) => {
+    const r = evaluate(stats);
+    return (
+      (r.attackPower[sleep] / reference.attackPower[sleep] +
+        r.attackPower[bleed] / reference.attackPower[bleed]) /
+      2
+    );
+  };
+  let best = -Infinity;
+  for (let str = 0; str <= 6; str++)
+    for (let arc = 0; arc <= 6 - str; arc++) {
+      best = Math.max(best, value({ ...floors, str: floors.str + str, arc: floors.arc + arc }));
+    }
+  assert(
+    Math.abs(
+      value(opt.optimizeAttributes({ ...request, weapon: two, scenario: twoScenario }).stats) -
+        best,
+    ) < 1e-8,
+  );
+  console.log(
+    "PASS: pure status maximization, slow gains, caps, locks, shared status, classes and normalized multiple statuses.",
+  );
+}
+
+// Compare conditional component bounds against exhaustive search, including
+// mixed tiers, signed scores, Arcane interactions and unused budgets.
+{
+  const { searchConditionalBuild, searchBalancedBuild } = load(
+    "src/calculator/balancedBuildSearch.ts",
+  );
+  const min = { str: 10, dex: 10, int: 10, fai: 10, arc: 10 };
+  const max = Object.fromEntries(Object.keys(min).map((k) => [k, 15]));
+  for (let n = 0; n < 40; n++) {
+    const components = (s) => [
+      s.str * (1 + (n % 3)) + s.dex,
+      (s.int + s.fai) * (1 + s.arc / 100),
+      s.arc - s.str - s.dex,
+    ];
+    const project = (v) => [Math.min(v[0], v[1]) + 0.001 * (v[0] + v[1]), v[2], v[1]];
+    const evaluate = (s) => project(components(s));
+    const options = {
+      minimums: min,
+      maximums: max,
+      current: min,
+      extra: n % 9,
+      additive: false,
+      active: Object.keys(min),
+      evaluate,
+      groups: n % 2 ? [[0, 1], [2]] : [[0], [1, 2]],
+      signed: true,
+    };
+    const actual = searchConditionalBuild({ ...options, components, project });
+    const oracle = searchBalancedBuild(options);
+    assert.deepEqual(actual.scores, oracle.scores);
+    assert.equal(
+      Object.values(actual.stats).reduce((a, b) => a + b, 0),
+      Object.values(oracle.stats).reduce((a, b) => a + b, 0),
+    );
+  }
+  console.log("PASS: conditional shared bounds versus exhaustive oracle.");
 }

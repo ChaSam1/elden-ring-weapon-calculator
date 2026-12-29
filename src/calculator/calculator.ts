@@ -57,6 +57,7 @@ export interface WeaponAttackResult {
   upgradeLevel: number;
   baseAttackPower: Partial<Record<AttackPowerType, number>>;
   attackPower: Partial<Record<AttackPowerType, number>>;
+  nativeStatusBuildup?: Partial<Record<AttackPowerType, number>>;
   effectiveStatusBuildup?: Partial<Record<AttackPowerType, number>>;
   scalingPercent: Partial<Record<AttackPowerType, number>>;
   spellScaling: Partial<Record<AttackPowerType, number>>;
@@ -138,6 +139,7 @@ export default function getWeaponAttack({
 
   const baseAttackPower: Partial<Record<AttackPowerType, number>> = {};
   const attackPower: Partial<Record<AttackPowerType, number>> = {};
+  const nativeStatusBuildup: Partial<Record<AttackPowerType, number>> = {};
   const effectiveStatusBuildup: Partial<Record<AttackPowerType, number>> = {};
   const scalingPercent: Partial<Record<AttackPowerType, number>> = {};
   const spellScaling: Partial<Record<AttackPowerType, number>> = {};
@@ -231,7 +233,11 @@ export default function getWeaponAttack({
           includeArcaneBonus && weapon.statusAdditionalCalcCorrectGraph
             ? 100 * weapon.statusAdditionalCalcCorrectGraph[adjustedAttributes.arc]
             : 1;
-        effectiveStatusBuildup[attackPowerType] = attackPower[attackPowerType]! * multiplier;
+        const native = attackPower[attackPowerType]!;
+        nativeStatusBuildup[attackPowerType] = native;
+        const effective = native * multiplier;
+        effectiveStatusBuildup[attackPowerType] = effective;
+        attackPower[attackPowerType] = effective;
       }
     }
 
@@ -268,6 +274,7 @@ export default function getWeaponAttack({
     baseAttackPower,
     scalingPercent,
     attackPower,
+    nativeStatusBuildup,
     effectiveStatusBuildup,
     guardCutRate,
     stability,

@@ -31,7 +31,7 @@ export function statusMetrics(
     if ((weapon.attack[result.upgradeLevel]?.[type] ?? 0) > 0) {
       metrics[key] = effective
         ? result.effectiveStatusBuildup?.[type] ?? result.attackPower[type] ?? 0
-        : result.attackPower[type] ?? 0;
+        : result.nativeStatusBuildup?.[type] ?? result.attackPower[type] ?? 0;
     }
   }
   return metrics;
