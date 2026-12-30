@@ -3,7 +3,7 @@ CHANGELOG
 ========================================================================
 Fork maintained by ChaSam1
 Reforged data version: v2.3.11.5
-Release notes prepared: December 2, 2026
+Release notes prepared: December 30, 2026
 
 Original calculator creator: Tom Clark
 
@@ -920,3 +920,21 @@ Status investment efficiency correction
   return unit and combines it with AR against one level cost.
 
 - Added independent Tarnished Packed Edition weapon filtering, including affinity variants and saved preferences.
+
+December 30, 2026 — optimizer performance and investment correction
+- Correct premature investment stopping when additional legal attribute
+  investment can improve the selected optimization objective.
+- Prioritize attainable weapon performance over unnecessary level savings;
+  retain unused points when further investment provides no objective benefit.
+- Improve shared-build attribute distribution and starting-class comparisons
+  within the available Rune Level budget. Preserve distinct AR and status
+  buildup priorities without adding configuration controls.
+- Local browser retesting of Poison and Bloody Smithscript Dagger +25 at
+  RL200, VIG61/MND16/END46 and +4 offensive runes produced:
+    AR priority: Gladiator, STR23/DEX66/INT13/FAI10/ARC64;
+    101/101 paid points, displayed AR 329/315 and buildup 55 each.
+    Status buildup: Samurai, STR16/DEX56/INT13/FAI12/ARC79;
+    104/104 paid points, displayed AR 317/305 and buildup 58 each.
+- These are calculator browser results, not proof of global optimality or
+  in-game accuracy. Full automated validation remains a release requirement.
+  No regulation regeneration required.
