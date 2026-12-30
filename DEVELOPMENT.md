@@ -14,26 +14,26 @@ Stop the server with Ctrl+C when needed. The local URL is printed by Vite. Use `
 
 ## Code map
 
-| Module | Responsibility |
-| --- | --- |
-| `src/calculator/calculator.ts` | Core attack calculations, requirement penalties, lazy analysis helpers |
-| `src/calculator/scalingEfficiency.ts` | Unrounded marginal scaling profiles, cap estimates and colours |
-| `src/calculator/weaponBatch.ts` | Shared attack scenario and serializable worker request/result types |
-| `src/regulationData.ts`, `src/regulationPacking.ts` | Decode legacy/compact data; share identical upgrade tables; lossless packing |
-| `src/buildData.ts` | Extract and generate regulation databases |
-| `src/app/useWeapons.ts`, `regulationDecode.worker.ts` | Regulation loading, cache, stale-response handling and decoding worker |
-| `src/app/weaponTable/useWeaponTableRows.tsx`, `useAttackRows.ts` | Weapon filtering, attack-result reuse, grouping and worker scheduling |
-| `src/app/weaponTable/weaponBatchClient.ts`, `weaponAttack.worker.ts` | Worker lifecycle, cancellation and fallback |
-| `src/search/sortWeapons.ts` | Primary and secondary sorting |
-| `src/app/weaponTable/WeaponTable.tsx` | Table coordinator, layout state, toolbar and scrolling |
-| `src/app/weaponTable/tableTypes.ts`, `TableRows.tsx` | Shared table types and memoized data/header rows |
-| `src/app/weaponTable/resolveTableColumns.ts`, `columnVisibility.ts` | Pure column layout resolution and existing visibility migration/defaults |
-| `src/app/weaponTable/ColumnPicker.tsx`, `tablePreferences.ts` | Column dialog, ordering, freezing and layout preferences |
-| `src/app/weaponTable/VirtualWeaponRows.tsx`, `virtualRowGeometry.ts` | Measured virtual row windows |
-| `src/app/weaponTable/WeaponToolsLauncher.tsx`, `WeaponInsights.tsx` | Lazy-loaded weapon-tools dialog and navigation |
-| `src/app/weaponTable/WeaponAnalysis.tsx`, `WeaponComparison.tsx`, `weaponInsights.ts` | Analysis graphs, comparisons, numeric metrics, filters and CSV |
-| `src/app/settingsValidation.ts`, `shareSettings.ts` | Validation, storage fallback and explicit share allowlist |
-| `tests/regression.cjs`, `tests/fixture.cjs` | Permanent synthetic regression suite and fixture |
+| Module                                                                                | Responsibility                                                               |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `src/calculator/calculator.ts`                                                        | Core attack calculations, requirement penalties, lazy analysis helpers       |
+| `src/calculator/scalingEfficiency.ts`                                                 | Unrounded marginal scaling profiles, cap estimates and colours               |
+| `src/calculator/weaponBatch.ts`                                                       | Shared attack scenario and serializable worker request/result types          |
+| `src/regulationData.ts`, `src/regulationPacking.ts`                                   | Decode legacy/compact data; share identical upgrade tables; lossless packing |
+| `src/buildData.ts`                                                                    | Extract and generate regulation databases                                    |
+| `src/app/useWeapons.ts`, `regulationDecode.worker.ts`                                 | Regulation loading, cache, stale-response handling and decoding worker       |
+| `src/app/weaponTable/useWeaponTableRows.tsx`, `useAttackRows.ts`                      | Weapon filtering, attack-result reuse, grouping and worker scheduling        |
+| `src/app/weaponTable/weaponBatchClient.ts`, `weaponAttack.worker.ts`                  | Worker lifecycle, cancellation and fallback                                  |
+| `src/search/sortWeapons.ts`                                                           | Primary and secondary sorting                                                |
+| `src/app/weaponTable/WeaponTable.tsx`                                                 | Table coordinator, layout state, toolbar and scrolling                       |
+| `src/app/weaponTable/tableTypes.ts`, `TableRows.tsx`                                  | Shared table types and memoized data/header rows                             |
+| `src/app/weaponTable/resolveTableColumns.ts`, `columnVisibility.ts`                   | Pure column layout resolution and existing visibility migration/defaults     |
+| `src/app/weaponTable/ColumnPicker.tsx`, `tablePreferences.ts`                         | Column dialog, ordering, freezing and layout preferences                     |
+| `src/app/weaponTable/VirtualWeaponRows.tsx`, `virtualRowGeometry.ts`                  | Measured virtual row windows                                                 |
+| `src/app/weaponTable/WeaponToolsLauncher.tsx`, `WeaponInsights.tsx`                   | Lazy-loaded weapon-tools dialog and navigation                               |
+| `src/app/weaponTable/WeaponAnalysis.tsx`, `WeaponComparison.tsx`, `weaponInsights.ts` | Analysis graphs, comparisons, numeric metrics, filters and CSV               |
+| `src/app/settingsValidation.ts`, `shareSettings.ts`                                   | Validation, storage fallback and explicit share allowlist                    |
+| `tests/regression.cjs`, `tests/fixture.cjs`                                           | Permanent synthetic regression suite and fixture                             |
 
 ## Reforged calculation conventions
 

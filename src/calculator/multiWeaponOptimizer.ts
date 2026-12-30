@@ -264,22 +264,43 @@ function optimizeBuild(
     groups,
   );
   const combinedFloors = prepared.map((w) => optimizerMetrics(w.weapon, w.evaluate(minimums)));
-  const evaluate = efficient
-    ? (stats: Attributes) =>
-        prepared.map((w, i) => {
-          const metrics = optimizerMetrics(w.weapon, w.evaluate(stats));
-          // Pure status objectives maximize their normalized buildup, even if each gain is small.
-          if (w.objective.useAR && w.objective.useStatus)
-            return balancedStatusScore(metrics, combinedFloors[i], w.referenceMetrics);
-          return isStatusOnly(w.objective)
-            ? w.performance(metrics)
-            : netPerformance(
-                w.utility(metrics),
-                w.referenceUtility,
-                allocationTotal(stats) - allocationTotal(floors),
-              );
-        })
-    : actualPerformance;
+  // Charge the shared level cost once against total level-equivalent returns.
+  // Preserve strict group ordering; use normalized weakest/mean performance
+  // as the secondary objective within each cost-bearing group.
+  const costGroups = groups.filter(
+    (g) =>
+      efficient &&
+      g.every((i) => {
+        const o = prepared[i].objective;
+        return !isStatusOnly(o) && !(o.useAR && o.useStatus);
+      }),
+  );
+  const searchGroups = groups.flatMap((g) => {
+    const index = costGroups.indexOf(g);
+    return index < 0 ? [g] : [[prepared.length + index], g];
+  });
+  const projectShared = (metrics: OptimizerMetrics[], paid: number) => {
+    const values = prepared.map((w, i) => {
+      const m = metrics[i];
+      if (!efficient || isStatusOnly(w.objective)) return w.performance(m);
+      if (w.objective.useAR && w.objective.useStatus)
+        return balancedStatusScore(m, combinedFloors[i], w.referenceMetrics);
+      return w.performance(m);
+    });
+    return [
+      ...values,
+      ...costGroups.map((g) => {
+        const utility = g.reduce((sum, i) => sum + prepared[i].utility(metrics[i]), 0);
+        const reference = g.reduce((sum, i) => sum + prepared[i].referenceUtility, 0);
+        return netPerformance(utility, reference, paid);
+      }),
+    ];
+  };
+  const sharedEvaluate = (stats: Attributes) =>
+    projectShared(
+      prepared.map((w) => optimizerMetrics(w.weapon, w.evaluate(stats))),
+      allocationTotal(stats) - allocationTotal(floors),
+    );
   const searchOptions = {
     minimums,
     maximums,
@@ -287,8 +308,8 @@ function optimizeBuild(
     extra,
     additive,
     active,
-    evaluate,
-    groups,
+    evaluate: sharedEvaluate,
+    groups: searchGroups,
     progress,
     signed: efficient && prepared.some((w) => !isStatusOnly(w.objective)),
   };
@@ -312,15 +333,13 @@ function optimizeBuild(
         ],
         project: (values) => {
           let offset = 1;
-          return prepared.map((w, i) => {
-            const m = Object.fromEntries(
-              keys[i].map((k) => [k, values[offset++]]),
-            ) as unknown as OptimizerMetrics;
-            if (!efficient || isStatusOnly(w.objective)) return w.performance(m);
-            if (w.objective.useAR && w.objective.useStatus)
-              return balancedStatusScore(m, combinedFloors[i], w.referenceMetrics);
-            return netPerformance(w.utility(m), w.referenceUtility, -values[0]);
-          });
+          const metrics = prepared.map(
+            (w, i) =>
+              Object.fromEntries(
+                keys[i].map((k) => [k, values[offset++]]),
+              ) as unknown as OptimizerMetrics,
+          );
+          return projectShared(metrics, -values[0]);
         },
       })
     : searchBalancedBuild(searchOptions);

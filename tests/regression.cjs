@@ -3571,13 +3571,24 @@ console.log(
   const all = [base, dlc, ...tarnished];
   for (const includeDLC of [false, true]) {
     for (const includeTarnished of [false, true]) {
-      for (const selectedWeapons of [new Set(), new Set(all.map(w => w.weaponName))]) {
-        assert.deepEqual(filter(all, { weaponTypes: new Set(), affinityIds: new Set(),
-          selectedWeapons, includeDLC, includeTarnished }),
-          [base, ...(includeDLC ? [dlc] : []), ...(includeTarnished ? tarnished : [])]);
+      for (const selectedWeapons of [new Set(), new Set(all.map((w) => w.weaponName))]) {
+        assert.deepEqual(
+          filter(all, {
+            weaponTypes: new Set(),
+            affinityIds: new Set(),
+            selectedWeapons,
+            includeDLC,
+            includeTarnished,
+          }),
+          [base, ...(includeDLC ? [dlc] : []), ...(includeTarnished ? tarnished : [])],
+        );
       }
     }
   }
-  assert.equal(settings.normalizeAppPatch({ includeTarnished: false }, ["reforged"], new Set([0])).includeTarnished, false);
+  assert.equal(
+    settings.normalizeAppPatch({ includeTarnished: false }, ["reforged"], new Set([0]))
+      .includeTarnished,
+    false,
+  );
   console.log("PASS: independent DLC and Tarnished family filters and saved preference.");
 }

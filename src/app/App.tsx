@@ -409,7 +409,9 @@ export default function App() {
           return acc.set(weapon.weaponName, weapon);
         }, new Map<string, Weapon>())
         .values(),
-    ].filter((weapon) => (isTarnishedWeapon(weapon) ? includeTarnished : includeDLC || !weapon.dlc));
+    ].filter((weapon) =>
+      isTarnishedWeapon(weapon) ? includeTarnished : includeDLC || !weapon.dlc,
+    );
 
     return makeWeaponOptionsFromWeapon(dedupedWeaponsByWeaponName);
   }, [weapons, includeDLC, includeTarnished]);

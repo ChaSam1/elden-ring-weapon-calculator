@@ -32,7 +32,8 @@ export const controlDescriptions: Record<string, string> = {
   "Calculator help tooltips":
     "Show explanations for calculator controls and column headings when hovering. Independent of scaling efficiency tooltips; saved on this browser.",
   "Include DLC weapons": "Include Shadow of the Erdtree weapons.",
-  "Include Tarnished Packed Edition weapons": "Include Tarnished Edition weapon families and their affinities, independently of DLC.",
+  "Include Tarnished Packed Edition weapons":
+    "Include Tarnished Edition weapon families and their affinities, independently of DLC.",
   "Effective only":
     "Exclude weapons with unmet attribute requirements in the normal filtered list. Explicit weapon selections override this filter.",
 };

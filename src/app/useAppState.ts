@@ -230,7 +230,8 @@ export default function useAppState() {
           ...prevAppState,
           includeDLC,
           weaponTypes: prevAppState.weaponTypes.filter(
-            (weaponType) => includeDLC || prevAppState.includeTarnished || !dlcWeaponTypes.includes(weaponType),
+            (weaponType) =>
+              includeDLC || prevAppState.includeTarnished || !dlcWeaponTypes.includes(weaponType),
           ),
         }));
       },
